@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>Finance Advisor</title>
+<meta name="robots" content="noindex,nofollow"/>
+<meta name="theme-color" content="#0D1520"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="Finance"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"/>
+<link rel="icon" type="image/png" href="icons/icon-192.png"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --navy:#0D1520;--navy-mid:#131E2D;--navy-card:#182334;--navy-hover:#1E2D40;
+  --blue:#2563EB;--blue-light:#3B82F6;--blue-dim:rgba(37,99,235,0.15);
+  --teal:#0D9488;--teal-dim:rgba(13,148,136,0.15);
+  --gold:#F59E0B;--gold-dim:rgba(245,158,11,0.12);
+  --red:#EF4444;--red-dim:rgba(239,68,68,0.12);
+  --green:#10B981;--green-dim:rgba(16,185,129,0.12);
+  --purple:#8B5CF6;--purple-dim:rgba(139,92,246,0.12);
+  --orange:#F97316;--orange-dim:rgba(249,115,22,0.12);
+  --text:#F1F5F9;--text-dim:#64748B;--text-mid:#94A3B8;
+  --border:rgba(255,255,255,0.07);--border-hover:rgba(255,255,255,0.14);
+  --radius:14px;--radius-sm:8px;--radius-lg:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:var(--navy);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;line-height:1.5}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.app{display:flex;flex-direction:column;min-height:100vh;max-width:520px;margin:0 auto;padding:0 16px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:16px 0 12px;border-bottom:0.5px solid var(--border);margin-bottom:16px;position:sticky;top:0;background:var(--navy);z-index:20}
+.topbar-left{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--blue),var(--teal));display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:#fff;flex-shrink:0}
+.app-title{font-family:'Syne',sans-serif;font-weight:700;font-size:16px;color:var(--text)}
+.app-sub{font-size:11px;color:var(--text-dim);margin-top:1px}
+.home-btn{padding:6px 12px;border-radius:var(--radius-sm);border:0.5px solid var(--border);background:transparent;color:var(--text-mid);font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer;transition:all 0.15s}
+.home-btn:hover{border-color:var(--border-hover);color:var(--text)}
+.nav{display:flex;gap:2px;background:var(--navy-card);border-radius:var(--radius);padding:4px;margin-bottom:16px;border:0.5px solid var(--border);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.nav::-webkit-scrollbar{display:none}
+.nav-btn{flex:1;min-width:38px;padding:7px 4px;border:none;background:transparent;border-radius:10px;font-size:10.5px;font-weight:500;cursor:pointer;color:var(--text-dim);font-family:'DM Sans',sans-serif;white-space:nowrap;transition:all 0.15s}
+.nav-btn:hover{color:var(--text);background:rgba(255,255,255,0.05)}
+.nav-btn.on{background:var(--blue);color:#fff;font-weight:600}
+.card{background:var(--navy-card);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;margin-bottom:12px}
+.card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:var(--text);margin-bottom:12px}
+.lbl{font-size:10px;font-weight:600;color:var(--text-dim);letter-spacing:.08em;text-transform:uppercase;margin-bottom:7px}
+.pills{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.pill{padding:5px 13px;border-radius:20px;font-size:12px;cursor:pointer;border:0.5px solid var(--border);background:transparent;color:var(--text-dim);font-family:'DM Sans',sans-serif;transition:all 0.15s}
+.pill:hover{border-color:var(--border-hover);color:var(--text);background:rgba(255,255,255,0.04)}
+.pill.on{background:var(--blue);color:#fff;border-color:transparent}
+input,select,textarea{width:100%;border-radius:var(--radius-sm);border:0.5px solid var(--border);background:rgba(255,255,255,0.04);color:var(--text);padding:9px 12px;font-size:13px;font-family:'DM Sans',sans-serif;transition:border-color 0.15s;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--blue-light)}
+input::placeholder,textarea::placeholder{color:var(--text-dim)}
+select option{background:var(--navy-mid)}
+textarea{resize:vertical;min-height:72px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.btn{padding:9px 18px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;cursor:pointer;border:0.5px solid var(--border);background:transparent;color:var(--text);font-family:'DM Sans',sans-serif;transition:all 0.15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{border-color:var(--border-hover);background:rgba(255,255,255,0.05)}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--blue);color:#fff;border-color:transparent}
+.btn-primary:hover{background:#1D4ED8;border-color:transparent}
+.btn-green{background:var(--green);color:#fff;border-color:transparent}
+.btn-green:hover{background:#059669}
+.btn-danger{background:var(--red);color:#fff;border-color:transparent}
+.btn-danger:hover{background:#DC2626}
+.btn-full{width:100%;margin-bottom:8px}
+.metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.metric-grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.metric{background:rgba(255,255,255,0.03);border:0.5px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px}
+.m-lbl{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.m-val{font-family:'Syne',sans-serif;font-weight:700;font-size:15px}
+.g{color:var(--green)}.r{color:var(--red)}.b{color:var(--blue-light)}.o{color:var(--gold)}.p{color:var(--purple)}
+.alert{border-radius:var(--radius-sm);padding:9px 13px;font-size:12px;margin-bottom:10px;line-height:1.5;border:0.5px solid}
+.alert-red{background:var(--red-dim);border-color:rgba(239,68,68,0.3);color:#FCA5A5}
+.alert-orange{background:var(--gold-dim);border-color:rgba(245,158,11,0.3);color:#FCD34D}
+.alert-green{background:var(--green-dim);border-color:rgba(16,185,129,0.3);color:#6EE7B7}
+.alert-blue{background:var(--blue-dim);border-color:rgba(37,99,235,0.3);color:#93C5FD}
+.entry-row{display:flex;justify-content:space-between;align-items:flex-start;padding:9px 0;border-bottom:0.5px solid var(--border)}
+.entry-row:last-child{border-bottom:none}
+.e-name{font-size:13px;color:var(--text)}
+.e-meta{font-size:11px;color:var(--text-dim);margin-top:2px}
+.e-amt{font-size:13px;font-weight:600;white-space:nowrap}
+.e-inc{color:var(--green)}.e-exp{color:var(--red)}.e-sav{color:var(--blue-light)}.e-loan{color:var(--purple)}.e-wdr{color:var(--gold)}.e-adj-pos{color:var(--teal)}.e-adj-neg{color:var(--orange)}
+.del{background:none;border:none;cursor:pointer;color:var(--text-dim);font-size:11px;padding:3px 6px;border-radius:4px;transition:color 0.1s;margin-left:6px;flex-shrink:0}
+.del:hover{color:var(--red)}
+.tag{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:600;margin-right:3px;letter-spacing:.03em}
+.tag-urgent{background:var(--red-dim);color:#FCA5A5}
+.tag-want{background:var(--gold-dim);color:#FCD34D}
+.tag-fixed{background:var(--blue-dim);color:#93C5FD}
+.tag-variable{background:var(--purple-dim);color:#C4B5FD}
+.tag-short{background:var(--red-dim);color:#FCA5A5}
+.tag-long{background:var(--blue-dim);color:#93C5FD}
+.tag-wdr{background:var(--gold-dim);color:#FCD34D}
+.tag-adj{background:var(--teal-dim);color:#5EEAD4}
+.bar-wrap{margin-bottom:8px}
+.bar-row{display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;color:var(--text-mid)}
+.bar-track{height:6px;background:rgba(255,255,255,0.06);border-radius:3px}
+.bar-fill{height:100%;border-radius:3px;transition:width 0.5s ease}
+.sep{border-top:0.5px solid var(--border);margin:12px 0}
+/* WALLET HERO */
+.wallet-hero{background:linear-gradient(135deg,#0D4E8A 0%,#0D6B8A 50%,#0B7A6B 100%);border-radius:var(--radius-lg);padding:1.25rem;margin-bottom:12px;position:relative;overflow:hidden}
+.wallet-hero::before{content:'';position:absolute;top:-40px;right:-40px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,0.06)}
+.wallet-hero::after{content:'';position:absolute;bottom:-20px;left:-20px;width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,0.04)}
+.wh-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,0.55);margin-bottom:4px}
+.wh-val{font-family:'Syne',sans-serif;font-weight:800;font-size:28px;color:#fff;margin-bottom:2px}
+.wh-sub{font-size:11px;color:rgba(255,255,255,0.55);margin-bottom:14px}
+.wh-bar-track{background:rgba(255,255,255,0.15);border-radius:3px;height:5px;margin-bottom:6px}
+.wh-bar-fill{height:100%;border-radius:3px;background:#fff;transition:width 0.5s ease}
+.wh-bar-lbl{display:flex;justify-content:space-between;font-size:10px;color:rgba(255,255,255,0.5)}
+/* LOAN CARD */
+.loan-card{background:var(--navy-card);border:0.5px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+.loan-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.loan-card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:var(--text)}
+.loan-card-meta{font-size:11px;color:var(--text-dim);margin-top:2px}
+.loan-card-amount{font-family:'Syne',sans-serif;font-weight:700;font-size:16px;text-align:right}
+.loan-progress-bar{height:8px;background:rgba(255,255,255,0.06);border-radius:4px;margin:8px 0 6px;overflow:hidden}
+.loan-progress-fill{height:100%;border-radius:4px;transition:width 0.5s ease}
+.loan-progress-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim)}
+.loan-card.short-term{border-color:rgba(239,68,68,0.3)}
+.loan-card.long-term{border-color:rgba(139,92,246,0.3)}
+/* WDR CONFIRM */
+.wdr-confirm{background:var(--gold-dim);border:0.5px solid rgba(245,158,11,0.3);border-radius:var(--radius-sm);padding:12px;margin-top:10px;display:none}
+.wdr-confirm-title{font-size:13px;font-weight:600;color:#FCD34D;margin-bottom:8px}
+/* MIGRATE */
+.migrate-item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:0.5px solid var(--border)}
+.migrate-item:last-child{border-bottom:none}
+/* SESSION BAR */
+.session-bar{position:sticky;bottom:0;background:var(--navy);border-top:0.5px solid var(--border);padding:10px 0 12px;display:flex;gap:8px;align-items:center;z-index:20;margin-top:8px}
+.session-info{font-size:11px;color:var(--text-dim);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-tip{font-size:11px;color:var(--red);margin-top:4px;display:none}
+.tab-content{display:none}.tab-content.on{display:block}
+.mono-area{font-size:11px;font-family:monospace;min-height:100px}
+/* MONTH TABS */
+.month-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px}
+.month-tabs::-webkit-scrollbar{display:none}
+.month-tab{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;border:0.5px solid var(--border);background:transparent;color:var(--text-dim);white-space:nowrap;font-family:'DM Sans',sans-serif;transition:all 0.15s;flex-shrink:0}
+.month-tab:hover{border-color:var(--border-hover);color:var(--text)}
+.month-tab.on{background:var(--blue);color:#fff;border-color:transparent}
+/* PLAN RESULT */
+.plan-result{background:rgba(255,255,255,0.03);border:0.5px solid var(--border);border-radius:var(--radius-sm);padding:14px;margin-top:12px;display:none}
+.plan-big{font-family:'Syne',sans-serif;font-weight:800;font-size:24px;color:var(--blue-light);margin:4px 0 2px}
+.plan-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:0.5px solid var(--border);font-size:12px}
+.plan-row:last-child{border-bottom:none}
+.reminder-card{border-left:2px solid var(--red);padding:10px 12px;background:rgba(239,68,68,0.05);margin-bottom:8px;border-radius:0 var(--radius-sm) var(--radius-sm) 0}
+.reminder-card.want{border-left-color:var(--gold);background:rgba(245,158,11,0.05)}
+
+/* ===== v3 additions: responsive, iPhone, auth, report ===== */
+html{-webkit-text-size-adjust:100%}
+input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
+.app{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.topbar{padding-top:calc(16px + env(safe-area-inset-top))}
+.session-bar{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+@media(min-width:768px){.app{max-width:720px}}
+.nav-btn{min-height:34px}
+.btn,.pill{min-height:34px}
+.logout-btn{padding:6px 12px;border-radius:var(--radius-sm);border:0.5px solid var(--border);background:transparent;color:var(--text-mid);font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer}
+.logout-btn:hover{border-color:var(--border-hover);color:var(--text)}
+.sync{font-size:11px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sync i{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--text-dim)}
+.sync.ok i{background:var(--green)}.sync.busy i{background:var(--gold)}.sync.err i{background:var(--red)}
+.sync.ok{color:#6EE7B7}.sync.busy{color:#FCD34D}.sync.err{color:#FCA5A5}
+/* AUTH */
+#auth-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.auth-box{width:100%;max-width:400px}
+.auth-head{text-align:center;margin-bottom:22px}
+.auth-head .logo{width:52px;height:52px;border-radius:14px;font-size:20px;margin:0 auto 12px}
+.auth-head h1{font-family:'Syne',sans-serif;font-size:24px;font-weight:800}
+.auth-head p{font-size:12px;color:var(--text-dim);margin-top:4px}
+.auth-tabs{display:flex;gap:4px;background:var(--navy-card);border:0.5px solid var(--border);border-radius:var(--radius);padding:4px;margin-bottom:14px}
+.auth-tabs button{flex:1;padding:9px;border:none;background:transparent;border-radius:10px;color:var(--text-dim);font-weight:600;font-size:13px;font-family:'DM Sans',sans-serif;cursor:pointer}
+.auth-tabs button.on{background:var(--blue);color:#fff}
+.auth-err{display:none;margin-top:10px}
+.field{margin-bottom:10px}
+.chk{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-mid);margin:6px 0 12px}
+.chk input{width:auto;min-height:0}
+.id-big{font-family:'Syne',sans-serif;font-weight:800;font-size:26px;letter-spacing:.06em;text-align:center;padding:14px;border-radius:var(--radius);background:rgba(255,255,255,0.05);border:0.5px dashed var(--border-hover);margin:10px 0;user-select:all;-webkit-user-select:all}
+.setup-msg{font-size:12px;line-height:1.7}
+.setup-msg code{background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:4px}
+/* REPORT (always "paper": light background, dark text, also when printed) */
+#report-view{background:#fff;color:#111827;border-radius:12px;padding:18px;margin-bottom:12px;font-family:Arial,Helvetica,sans-serif;font-size:11.5px;line-height:1.45}
+#report-view h1{font-size:18px;margin:0 0 2px;color:#0F2A4A}
+#report-view h2{font-size:12.5px;margin:12px 0 5px;padding-bottom:3px;border-bottom:1.5px solid #1F4E79;color:#1F4E79;text-transform:uppercase;letter-spacing:.04em}
+#report-view .sub{color:#6B7280;font-size:10.5px;margin-bottom:6px}
+#report-view table{width:100%;border-collapse:collapse;margin:3px 0}
+#report-view th{background:#1F4E79;color:#fff;text-align:left;padding:4px 6px;font-size:10.5px}
+#report-view td{padding:3px 6px;border-bottom:1px solid #E5E7EB;font-size:11px}
+#report-view td.n,#report-view th.n{text-align:right;white-space:nowrap}
+#report-view tr.tot td{font-weight:700;background:#F3F4F6}
+#report-view .urg{background:#FADBD8;color:#922B21;font-weight:700}
+#report-view .wnt{background:#FDEBD0;color:#9A5B00;font-weight:700}
+#report-view .good{color:#1E8449;font-weight:700}#report-view .bad{color:#C0392B;font-weight:700}
+#report-view ul{margin:3px 0 3px 16px;padding:0}#report-view li{margin:2px 0}
+#report-view .alertbox{background:#FADBD8;color:#922B21;padding:5px 8px;border-radius:4px;font-weight:700;margin:4px 0}
+#report-view .foot{margin-top:10px;color:#9CA3AF;font-size:9.5px;text-align:center}
+.rp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:480px){.rp-grid{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body{background:#fff!important}
+  body *{visibility:hidden}
+  #report-view,#report-view *{visibility:visible}
+  #report-view{position:absolute;left:0;top:0;width:100%;border-radius:0;padding:0;font-size:10.5px}
+  #report-view h2{break-after:avoid}
+  #report-view table,#report-view .rp-grid>div{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<!-- ═══════ LOGIN / CREATE ACCOUNT ═══════ -->
+<div id="auth-screen">
+ <div class="auth-box">
+  <div class="auth-head"><div class="logo">FA</div><h1>Finance Advisor</h1><p>Log in with your User ID and PIN</p></div>
+
+  <div id="auth-loading" class="card" style="text-align:center;font-size:12px;color:var(--text-dim)">Loading…</div>
+  <div id="auth-loaderr" class="card setup-msg" style="display:none">
+    <div class="card-title">Couldn't load your data</div>
+    Check your internet connection. Nothing was changed.
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" onclick="retryLoad()">Try again</button><button class="btn" onclick="doLogout()">Log out</button></div>
+  </div>
+  <div id="auth-setup" class="card setup-msg" style="display:none">
+    <div class="card-title">One-time setup needed</div>
+    The app is not connected to a database yet. Open <code>firebase-config.js</code>, paste your Firebase settings, and redeploy. The README has step-by-step instructions.
+  </div>
+  <div id="auth-loadfail" class="card setup-msg" style="display:none">
+    <div class="card-title">Can't reach the login service</div>
+    Check your internet connection and reload the page.
+  </div>
+
+  <div id="auth-main" style="display:none">
+    <div class="auth-tabs">
+      <button id="atab-login" class="on" onclick="authTab('login')">Log in</button>
+      <button id="atab-register" onclick="authTab('register')">Create account</button>
+    </div>
+
+    <div class="card" id="auth-login">
+      <div class="field"><div class="lbl">User ID</div><input id="li-id" type="text" placeholder="FA-XXXX-XXXX" autocomplete="username" autocapitalize="characters" autocorrect="off" spellcheck="false"/></div>
+      <div class="field"><div class="lbl">PIN (6 digits)</div><input id="li-pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="current-password"/></div>
+      <label class="chk"><input type="checkbox" id="li-remember" checked/> Keep me signed in on this device</label>
+      <button class="btn btn-primary btn-full" id="li-btn" onclick="doLogin()">Log in</button>
+    </div>
+
+    <div class="card" id="auth-register" style="display:none">
+      <div style="font-size:12px;color:var(--text-mid);margin-bottom:12px;line-height:1.6">A unique <strong>User ID</strong> will be generated for you. Choose a 6-digit PIN. You will need both to log in.</div>
+      <div class="field"><div class="lbl">Choose a PIN (6 digits)</div><input id="rg-pin" type="password" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="new-password"/></div>
+      <div class="field"><div class="lbl">Repeat PIN</div><input id="rg-pin2" type="password" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="new-password"/></div>
+      <label class="chk"><input type="checkbox" id="rg-remember" checked/> Keep me signed in on this device</label>
+      <button class="btn btn-primary btn-full" id="rg-btn" onclick="doRegister()">Create my account</button>
+    </div>
+
+    <div class="alert alert-red auth-err" id="auth-err"></div>
+  </div>
+
+  <div class="card" id="auth-newid" style="display:none">
+    <div class="card-title">Account created 🎉</div>
+    <div style="font-size:12px;color:var(--text-mid)">This is your User ID:</div>
+    <div class="id-big" id="newid-val">–</div>
+    <button class="btn btn-full" onclick="copyNewId()">Copy User ID</button>
+    <div class="alert alert-orange" style="margin-top:6px">Write it down now. If you forget your User ID or PIN, your account <strong>cannot be recovered</strong>.</div>
+    <label class="chk"><input type="checkbox" id="newid-ok" onchange="document.getElementById('newid-go').disabled=!this.checked"/> I saved my User ID and remember my PIN</label>
+    <button class="btn btn-primary btn-full" id="newid-go" disabled onclick="continueAfterRegister()">Continue to my app</button>
+  </div>
+ </div>
+</div>
+
+<div id="app-shell" style="display:none">
+
+<div class="app">
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">FA</div>
+    <div>
+      <div class="app-title">Finance Advisor</div>
+      <div class="app-sub" id="user-id-label">Personal finance tracker</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px"><span class="sync" id="sync-chip"><i></i><span id="sync-txt">…</span></span><button class="logout-btn" onclick="doLogout()">Log out</button></div>
+</div>
+
+<!-- NAV: Log | Wallet | Loans | Summary | Report | Backup | Plan -->
+<div class="nav">
+  <button class="nav-btn on" onclick="nav('log')">Log</button>
+  <button class="nav-btn" onclick="nav('wallet')">Wallet</button>
+  <button class="nav-btn" onclick="nav('loans')">Loans</button>
+  <button class="nav-btn" onclick="nav('summary')">Summary</button>
+  <button class="nav-btn" onclick="nav('report')">Report</button>
+  <button class="nav-btn" onclick="nav('backup')">Backup</button>
+  <button class="nav-btn" onclick="nav('plan')">Plan</button>
+</div>
+
+<!-- ─── LOG ─── -->
+<div id="tab-log" class="tab-content on">
+  <div class="card">
+    <div class="lbl">Entry type</div>
+    <div class="pills" style="margin-bottom:14px">
+      <button class="pill on" id="t-expense" onclick="setType('expense')">Expense</button>
+      <button class="pill" id="t-income" onclick="setType('income')">Income</button>
+      <button class="pill" id="t-saving" onclick="setType('saving')">Saving</button>
+      <button class="pill" id="t-withdrawal" onclick="setType('withdrawal')">Take Out Saving</button>
+      <button class="pill" id="t-loan" onclick="setType('loan')">Loan</button>
+    </div>
+
+    <!-- EXPENSE CATS -->
+    <div id="cat-wrap">
+      <div class="lbl">Category</div>
+      <div id="cat-pills-wrap" class="pills">
+        <!-- rendered by JS from customCats -->
+      </div>
+      <div class="note-tip" id="note-tip">Note required for "Other"</div>
+      <div id="monthly-sub" style="display:none;margin-top:10px">
+        <div class="lbl">Monthly type</div>
+        <div class="pills">
+          <button class="pill on" id="ms-fixed" onclick="setMonthlySub(this,'Fixed')">Fixed / Recurring</button>
+          <button class="pill" id="ms-variable" onclick="setMonthlySub(this,'Variable')">Other monthly</button>
+        </div>
+      </div>
+      <div id="loan-pay-sub" style="display:none;margin-top:10px">
+        <div class="lbl">Link to loan</div>
+        <select id="loan-link-sel" style="margin-bottom:8px">
+          <option value="">-- Select loan --</option>
+        </select>
+        <div class="lbl">Loan term</div>
+        <div class="pills">
+          <button class="pill on" id="lp-short" onclick="setLoanPaySub(this,'Short Term')">Short term</button>
+          <button class="pill" id="lp-long" onclick="setLoanPaySub(this,'Long Term')">Long term</button>
+        </div>
+      </div>
+      <div id="adj-info" style="display:none;margin-top:8px" class="alert alert-blue">
+        Adjustment: use this to reconcile your app balance with your actual bank balance. Add a note explaining the difference.
+      </div>
+    </div>
+
+    <!-- INCOME CATS -->
+    <div id="income-cat-wrap" style="display:none">
+      <div class="lbl">Income category</div>
+      <div class="pills" id="income-cat-pills">
+        <button class="pill on" onclick="setIncomeCat(this,'Salary')">Salary</button>
+        <button class="pill" onclick="setIncomeCat(this,'Bonus')">Bonus</button>
+        <button class="pill" onclick="setIncomeCat(this,'Freelance')">Freelance</button>
+        <button class="pill" onclick="setIncomeCat(this,'Investment')">Investment</button>
+        <button class="pill" onclick="setIncomeCat(this,'Gift')">Gift</button>
+        <button class="pill" onclick="setIncomeCat(this,'Adjustment')">Adjustment (+)</button>
+        <button class="pill" onclick="setIncomeCat(this,'Other Income')">Other</button>
+      </div>
+      <div id="income-adj-info" style="display:none;margin-top:8px" class="alert alert-blue">
+        Positive adjustment: your bank has more than the app records. This syncs the difference.
+      </div>
+    </div>
+
+    <!-- WITHDRAWAL -->
+    <div id="withdrawal-wrap" style="display:none">
+      <div class="alert alert-orange" style="margin-top:8px">⚠ You are taking money OUT of your wallet.</div>
+      <div class="lbl">Reason</div>
+      <div class="pills" id="wdr-reason-pills">
+        <button class="pill on" onclick="setWdrReason(this,'Emergency')">Emergency</button>
+        <button class="pill" onclick="setWdrReason(this,'Purchase')">Purchase / Goal</button>
+        <button class="pill" onclick="setWdrReason(this,'Loan Payment')">Loan Payment</button>
+        <button class="pill" onclick="setWdrReason(this,'Other')">Other</button>
+      </div>
+    </div>
+
+    <!-- LOAN -->
+    <div id="loan-wrap" style="display:none">
+      <div class="lbl">Loan type</div>
+      <div class="pills">
+        <button class="pill on" id="lt-short" onclick="setLoanType(this,'Short Term')">Short term</button>
+        <button class="pill" id="lt-long" onclick="setLoanType(this,'Long Term')">Long term</button>
+      </div>
+      <div class="alert alert-red" style="margin-top:8px" id="short-loan-warn">Short term loans must be cleared quickly. Have a repayment plan first.</div>
+      <div class="lbl" style="margin-top:10px">Total loan amount (Rp)</div>
+      <input type="number" id="loan-total" placeholder="Full loan amount" min="0" style="margin-bottom:8px"/>
+    </div>
+
+    <!-- SAVING NOTE -->
+    <div id="saving-note-wrap" style="display:none;margin-top:10px">
+      <div class="lbl">Saving note</div>
+      <input type="text" id="saving-note" placeholder="e.g. Emergency fund, Monthly auto-save..."/>
+    </div>
+
+    <!-- COMMON FIELDS -->
+    <div class="row2" style="margin-top:12px">
+      <div><div class="lbl">Amount (Rp)</div><input type="number" id="amount" placeholder="0" min="0"/></div>
+      <div><div class="lbl">Date</div><input type="date" id="edate"/></div>
+    </div>
+    <div style="margin-bottom:10px">
+      <div class="lbl">Description / Note <span id="note-req" style="color:var(--red);display:none">*required</span></div>
+      <input type="text" id="desc" placeholder="Short description..."/>
+    </div>
+
+    <!-- WDR CONFIRM -->
+    <div class="wdr-confirm" id="wdr-confirm">
+      <div class="wdr-confirm-title">Confirm withdrawal</div>
+      <div id="wdr-detail" style="font-size:12px;color:var(--text-mid);margin-bottom:10px;line-height:1.6"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-danger" onclick="confirmWdr()">Yes, take out saving</button>
+        <button class="btn" onclick="cancelWdr()">Cancel</button>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-full" id="add-btn" style="margin-top:4px" onclick="handleAdd()">Add entry</button>
+  </div>
+</div>
+
+<!-- ─── WALLET ─── -->
+<div id="tab-wallet" class="tab-content">
+  <div class="wallet-hero">
+    <div class="wh-lbl">Wallet Balance</div>
+    <div class="wh-val" id="wh-val">Rp 0</div>
+    <div class="wh-sub" id="wh-sub">–</div>
+    <div class="wh-bar-track"><div class="wh-bar-fill" id="wh-bar" style="width:0%"></div></div>
+    <div class="wh-bar-lbl"><span>Monthly saving progress</span><span id="wh-pct">0%</span></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Saving target (monthly)</div>
+    <div class="row2" style="margin-bottom:0">
+      <input type="number" id="saving-target" placeholder="e.g. 1000000" min="0"/>
+      <button class="btn btn-primary" onclick="saveTarget()">Set target</button>
+    </div>
+  </div>
+  <div id="wallet-metrics"></div>
+  <div class="card"><div class="lbl">Saving entries</div><div id="wallet-entries"></div></div>
+  <div id="wdr-history-card" style="display:none" class="card">
+    <div class="lbl">Withdrawal history</div><div id="wdr-entries"></div>
+  </div>
+  <div class="card"><div class="lbl">Wallet insight</div><div id="wallet-insight" style="font-size:12px;color:var(--text-mid);line-height:1.7">Log saving entries to see insight.</div></div>
+</div>
+
+<!-- ─── LOANS ─── -->
+<div id="tab-loans" class="tab-content">
+  <div id="loans-alert" style="display:none" class="alert alert-red"></div>
+  <div class="card">
+    <div class="card-title">Short Term Loans</div>
+    <div id="loans-short-list"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Long Term Loans</div>
+    <div id="loans-long-list"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Loan Payments Made</div>
+    <div id="loan-payments-list"></div>
+  </div>
+</div>
+
+<!-- ─── SUMMARY ─── -->
+<div id="tab-summary" class="tab-content">
+  <!-- View mode switcher -->
+  <div class="pills" style="margin-bottom:12px">
+    <button class="pill on" id="sv-month" onclick="setSummaryView('month')">Monthly</button>
+    <button class="pill" id="sv-alltime" onclick="setSummaryView('alltime')">All Time</button>
+    <button class="pill" id="sv-daily" onclick="setSummaryView('daily')">Daily</button>
+  </div>
+
+  <!-- Month tabs (monthly view only) -->
+  <div class="month-tabs" id="month-tabs"></div>
+
+  <!-- Date picker (daily view only) -->
+  <div id="daily-picker-wrap" style="display:none;margin-bottom:14px">
+    <div class="lbl">Select date</div>
+    <input type="date" id="daily-date-picker" onchange="renderDailySummary()"/>
+  </div>
+
+  <!-- Monthly/AllTime metrics -->
+  <div id="sum-metrics" class="metric-grid"></div>
+  <div id="sum-status"></div>
+  <div class="card"><div class="lbl">Spending by category</div><div id="cat-bars"></div></div>
+  <div class="card"><div class="lbl">All entries this period</div><div id="all-entries"></div></div>
+
+  <!-- Daily view content -->
+  <div id="daily-view-wrap" style="display:none">
+    <div id="daily-metrics" class="metric-grid"></div>
+    <div id="daily-balance-change" class="card"></div>
+    <div class="card"><div class="lbl">Entries on this date</div><div id="daily-entries"></div></div>
+  </div>
+</div>
+
+<!-- ─── REPORT ─── -->
+<div id="tab-report" class="tab-content">
+  <div class="card">
+    <div class="card-title">Report</div>
+    <div class="lbl">Period</div>
+    <select id="rep-period" onchange="renderReport()" style="margin-bottom:12px"></select>
+    <div class="lbl">Tag each expense category as Urgent or Want</div>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">Used for the Urgent vs Want breakdown in the report.</div>
+    <div id="tag-editor"></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Download or print (max 2 pages)</div>
+    <button class="btn btn-primary btn-full" onclick="printReport()">🖨 Print / Save as PDF</button>
+    <button class="btn btn-full" onclick="downloadXlsx()">📊 Download Excel (.xlsx)</button>
+    <button class="btn btn-full" onclick="downloadWord()">📄 Download Word (.doc)</button>
+    <div style="font-size:11px;color:var(--text-dim)">Reports are built right on your device. Nothing is sent to any AI service.</div>
+  </div>
+  <div id="report-view"></div>
+</div>
+
+<!-- ─── BACKUP ─── -->
+<div id="tab-backup" class="tab-content">
+  <div class="card">
+    <div class="card-title">Your account</div>
+    <div style="font-size:12px;color:var(--text-mid);margin-bottom:6px">Your User ID (keep it safe, you need it with your PIN to log in on any device):</div>
+    <div class="id-big" id="acct-id" style="font-size:20px;padding:10px">–</div>
+    <button class="btn btn-full" onclick="copyUserId()">Copy User ID</button>
+    <div style="font-size:11px;color:var(--text-dim)">Your data is saved to your account automatically. There is no PIN/ID recovery, so write the ID down and remember the PIN.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Manual backup (optional extra copy)</div>
+    <div style="font-size:12px;color:var(--text-mid);margin-bottom:14px;line-height:1.6">Your data is already saved to your account. Use this to keep an extra copy or move data in from the old version. Paste into Notepad → save as <code style="background:rgba(255,255,255,0.07);padding:1px 5px;border-radius:4px">finance_backup.json</code></div>
+    <button class="btn btn-green btn-full" onclick="exportBackup()">📋 Copy backup to clipboard</button>
+    <button class="btn btn-full" onclick="showBackupData()">Show raw data</button>
+    <textarea id="backup-ta" class="mono-area" readonly style="display:none;margin-top:8px"></textarea>
+    <div class="sep"></div>
+    <div class="lbl">Restore from backup</div>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Paste saved JSON below and click Restore.</div>
+    <textarea id="restore-ta" placeholder="Paste backup JSON here..." style="margin-bottom:8px"></textarea>
+    <button class="btn btn-primary btn-full" onclick="restoreBackup()">⬆ Restore</button>
+    <div id="restore-status" style="font-size:12px;margin-top:6px;display:none"></div>
+  </div>
+    <div class="card">
+    <div class="lbl" style="color:var(--red)">Danger zone</div>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">Permanently deletes ALL entries in your account (it syncs to the cloud). Back up first!</div>
+    <button class="btn btn-danger" onclick="clearAll()">Clear all data</button>
+  </div>
+</div>
+
+<!-- ─── PLAN ─── -->
+<div id="tab-plan" class="tab-content">
+  <div class="card">
+    <div class="card-title">Purchase planner</div>
+    <div style="font-size:12px;color:var(--text-mid);margin-bottom:14px">Calculate how long to save for any goal.</div>
+    <div class="lbl">What do you want to buy?</div>
+    <input type="text" id="plan-item" placeholder="e.g. New laptop, Vacation, iPhone..." style="margin-bottom:8px"/>
+    <div class="row2">
+      <div><div class="lbl">Target price (Rp)</div><input type="number" id="plan-price" placeholder="0" min="0"/></div>
+      <div><div class="lbl">Priority</div>
+        <div class="pills" style="margin-top:4px">
+          <button class="pill on" id="pl-urgent" onclick="setPlanPrio('Urgent')">Urgent</button>
+          <button class="pill" id="pl-want" onclick="setPlanPrio('Want')">Want</button>
+        </div>
+      </div>
+    </div>
+    <div class="lbl">Monthly saving for this (Rp)</div>
+    <input type="number" id="plan-monthly" placeholder="e.g. 500000" min="0" style="margin-bottom:8px"/>
+    <div class="lbl">Already saved (Rp, optional)</div>
+    <input type="number" id="plan-saved" placeholder="0" min="0" style="margin-bottom:14px"/>
+    <button class="btn btn-primary" onclick="calcPlan()">Calculate plan</button>
+    <div class="plan-result" id="plan-result">
+      <div id="pr-name" style="font-size:11px;color:var(--text-mid);margin-bottom:2px"></div>
+      <div class="plan-big" id="pr-months"></div>
+      <div style="font-size:11px;color:var(--text-mid);margin-bottom:12px" id="pr-date"></div>
+      <div id="pr-rows"></div>
+      <div class="sep"></div>
+      <div id="pr-advice" style="font-size:12px;color:var(--text-mid);line-height:1.7"></div>
+      <button class="btn btn-primary" style="margin-top:12px;font-size:12px;padding:7px 14px" onclick="savePlan()">Save as reminder</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Purchase reminders</div>
+    <div style="font-size:11px;color:var(--red);text-transform:uppercase;letter-spacing:.07em;font-weight:600;margin-bottom:8px">Urgent</div>
+    <div id="rem-urgent"></div>
+    <div style="font-size:11px;color:var(--gold);text-transform:uppercase;letter-spacing:.07em;font-weight:600;margin:12px 0 8px">Want</div>
+    <div id="rem-want"></div>
+    <div id="rem-insights"></div>
+  </div>
+</div>
+
+<!-- SESSION BAR -->
+<div class="session-bar">
+  <div class="session-info" id="sess-info">Loading...</div>
+  <button class="btn btn-green" style="padding:6px 12px;font-size:11px;white-space:nowrap" onclick="exportBackup()">📋 Backup</button>
+</div>
+
+</div><!-- /app -->
+
+</div>
+
+<script src="firebase-config.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="app.js"></script>
+<script type="module" src="cloud.js" onerror="window.__faCloudFailed&&window.__faCloudFailed()"></script>
+</body>
+</html>
