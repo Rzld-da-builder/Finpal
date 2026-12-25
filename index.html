@@ -206,6 +206,43 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
   #report-view h2{break-after:avoid}
   #report-view table,#report-view .rp-grid>div{break-inside:avoid}
 }
+
+/* ===== v2: help, guide, categories, modal, tour ===== */
+.help-btn{width:30px;height:30px;border-radius:50%;border:0.5px solid var(--border);background:transparent;color:var(--text-mid);font-weight:800;font-size:14px;font-family:'Syne',sans-serif;cursor:pointer;flex-shrink:0}
+.help-btn:hover{border-color:var(--border-hover);color:var(--text)}
+.link-btn{background:none;border:none;color:var(--blue-light);font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;padding:4px 6px;min-height:0}
+.link-btn:hover{text-decoration:underline}
+.lbl-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.lbl-row .lbl{margin:0}
+.pill.create{border-style:dashed;border-color:rgba(59,130,246,.55);color:var(--blue-light)}
+.pill.create:hover{background:var(--blue-dim);color:#fff}
+.cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.chip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;background:var(--blue-dim);border:0.5px solid rgba(37,99,235,.3);color:#93C5FD;border-radius:var(--radius-sm);padding:6px 10px;margin-bottom:8px}
+details.g-sec{border:0.5px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;background:rgba(255,255,255,.03)}
+details.g-sec summary{padding:10px 12px;cursor:pointer;font-weight:600;font-size:13px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.g-sec summary::-webkit-details-marker{display:none}
+details.g-sec summary::after{content:'+';color:var(--text-dim);font-size:16px}
+details.g-sec[open] summary::after{content:'–'}
+.g-body{padding:0 12px 10px;font-size:12px;color:var(--text-mid);line-height:1.6}
+.g-body p{margin:0 0 8px}.g-body strong{color:var(--text)}
+.modal-back{position:fixed;inset:0;background:rgba(5,10,20,.65);z-index:900;display:none;align-items:flex-end;justify-content:center}
+.modal-back.show{display:flex}
+.modal{background:var(--navy-card);border:0.5px solid var(--border-hover);border-radius:var(--radius-lg) var(--radius-lg) 0 0;width:100%;max-width:520px;max-height:88vh;overflow:auto;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:600px){.modal-back{align-items:center}.modal{border-radius:var(--radius-lg)}}
+.emoji-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+@media(min-width:420px){.emoji-grid{grid-template-columns:repeat(9,1fr)}}
+.emoji-grid button{height:38px;border-radius:8px;border:0.5px solid var(--border);background:transparent;color:var(--text);font-size:18px;cursor:pointer}
+.emoji-grid button.on{background:var(--blue);border-color:transparent}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.swatch{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.swatch.on{border-color:#fff}
+.toast{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-10px);max-width:min(92vw,420px);background:#1E293B;border:0.5px solid var(--border-hover);color:var(--text);padding:10px 16px;border-radius:12px;font-size:13px;z-index:1100;opacity:0;pointer-events:none;transition:all .2s;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#tour{display:none}#tour.on{display:block}
+#tour-block{position:fixed;inset:0;z-index:1000;background:transparent}
+#tour-block.dim{background:rgba(5,10,20,.75)}
+#tour-hl{position:fixed;z-index:1001;border-radius:12px;box-shadow:0 0 0 9999px rgba(5,10,20,.75),0 0 0 2px var(--blue-light);pointer-events:none;transition:all .18s;display:none}
+#tour-card{position:fixed;z-index:1002;width:min(92vw,340px);background:var(--navy-card);border:0.5px solid var(--border-hover);border-radius:var(--radius);padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
@@ -278,7 +315,7 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
       <div class="app-sub" id="user-id-label">Personal finance tracker</div>
     </div>
   </div>
-  <div style="display:flex;align-items:center;gap:8px"><span class="sync" id="sync-chip"><i></i><span id="sync-txt">…</span></span><button class="logout-btn" onclick="doLogout()">Log out</button></div>
+  <div style="display:flex;align-items:center;gap:8px"><button class="help-btn" id="help-btn" onclick="openHelp()" aria-label="Help and tutorial">?</button><span class="sync" id="sync-chip"><i></i><span id="sync-txt">…</span></span><button class="logout-btn" onclick="doLogout()">Log out</button></div>
 </div>
 
 <!-- NAV: Log | Wallet | Loans | Summary | Report | Backup | Plan -->
@@ -294,9 +331,35 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
 
 <!-- ─── LOG ─── -->
 <div id="tab-log" class="tab-content on">
+  <div id="guide-wrap">
+   <div id="guide-card" class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div class="card-title" style="margin:0">📘 Getting started</div>
+      <button class="link-btn" onclick="hideGuide()">Hide</button>
+    </div>
+    <div style="font-size:12px;color:var(--text-mid);margin-bottom:10px">Short answers to the basics. Tap a section to open it.</div>
+    <details class="g-sec"><summary>A. Account setup</summary><div class="g-body">
+      <p><strong>Create an account.</strong> On the login screen choose <em>Create account</em> and pick a 6-digit PIN. No email is needed.</p>
+      <p><strong>Your User ID.</strong> It is generated automatically, is unique to you and looks like <em>FA-7K3Q-9XM2</em>. It is shown once at sign-up and any time under <em>Backup → Your account</em>.</p>
+      <p><strong>Logging in.</strong> Enter your User ID and PIN on any phone or computer. Tick “Keep me signed in” only on your own devices.</p>
+      <p><strong>Account settings.</strong> In the <em>Backup</em> tab you can copy your User ID, back up or restore your data and delete all data. Use <em>Log out</em> (top right) on shared devices. The <em>?</em> button holds the tutorial settings.</p>
+      <p><strong>Keep it safe.</strong> A forgotten PIN can't be reset and a lost User ID can't be recovered. Write both down.</p>
+    </div></details>
+    <details class="g-sec"><summary>B. Understanding your financial data</summary><div class="g-body">
+      <p><strong>Recording money.</strong> Log tab → choose a type (Expense, Income, Saving, Take Out Saving, Loan) → pick a category → enter amount, date and a note → <em>Add entry</em>.</p>
+      <p><strong>Categories.</strong> Each entry has a category such as Eat or Salary. Need another one? Tap <em>＋ Create Your Own Category</em> (name, icon, color) and use <em>⚙ Manage</em> to edit or delete yours. Older “Other” entries stay exactly as recorded.</p>
+      <p><strong>Reading summaries.</strong> The Summary tab shows a month, all time, or a single day. Balance = income − expenses − net saving (saved minus taken out). The Wallet tab tracks savings against your target: 20% of income or Rp 1.000.000, whichever is higher.</p>
+      <p><strong>Reports.</strong> In the Report tab pick a month, tag categories as Urgent or Want, then print or download PDF, Excel or Word.</p>
+      <p><strong>How it is stored.</strong> Entries are saved automatically to your account in the cloud, grouped by month. Watch the Saved indicator at the top. Edits made offline sync when you reconnect, and logging in on another device shows the same data.</p>
+      <p><strong>Finding old entries.</strong> Summary → pick a month tab, <em>Daily</em> and a date, or <em>All Time</em>. Every entry is listed, newest first. Tap ✕ to delete one.</p>
+    </div></details>
+    <button class="btn btn-full" style="margin:6px 0 0;font-size:12px" onclick="startTour()">▶ Take the guided tour</button>
+   </div>
+   <button id="guide-show" class="link-btn" style="display:none;margin-bottom:10px" onclick="showGuide()">📘 Show getting-started guide</button>
+  </div>
   <div class="card">
     <div class="lbl">Entry type</div>
-    <div class="pills" style="margin-bottom:14px">
+    <div class="pills" id="entry-type-pills" style="margin-bottom:14px">
       <button class="pill on" id="t-expense" onclick="setType('expense')">Expense</button>
       <button class="pill" id="t-income" onclick="setType('income')">Income</button>
       <button class="pill" id="t-saving" onclick="setType('saving')">Saving</button>
@@ -306,7 +369,7 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
 
     <!-- EXPENSE CATS -->
     <div id="cat-wrap">
-      <div class="lbl">Category</div>
+      <div class="lbl-row"><div class="lbl">Category</div><button class="link-btn" onclick="openManage()">⚙ Manage</button></div>
       <div id="cat-pills-wrap" class="pills">
         <!-- rendered by JS from customCats -->
       </div>
@@ -336,16 +399,8 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
 
     <!-- INCOME CATS -->
     <div id="income-cat-wrap" style="display:none">
-      <div class="lbl">Income category</div>
-      <div class="pills" id="income-cat-pills">
-        <button class="pill on" onclick="setIncomeCat(this,'Salary')">Salary</button>
-        <button class="pill" onclick="setIncomeCat(this,'Bonus')">Bonus</button>
-        <button class="pill" onclick="setIncomeCat(this,'Freelance')">Freelance</button>
-        <button class="pill" onclick="setIncomeCat(this,'Investment')">Investment</button>
-        <button class="pill" onclick="setIncomeCat(this,'Gift')">Gift</button>
-        <button class="pill" onclick="setIncomeCat(this,'Adjustment')">Adjustment (+)</button>
-        <button class="pill" onclick="setIncomeCat(this,'Other Income')">Other</button>
-      </div>
+      <div class="lbl-row"><div class="lbl">Income category</div><button class="link-btn" onclick="openManage()">⚙ Manage</button></div>
+      <div class="pills" id="income-cat-pills"></div>
       <div id="income-adj-info" style="display:none;margin-top:8px" class="alert alert-blue">
         Positive adjustment: your bank has more than the app records. This syncs the difference.
       </div>
@@ -382,7 +437,7 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
     </div>
 
     <!-- COMMON FIELDS -->
-    <div class="row2" style="margin-top:12px">
+    <div class="row2" id="amount-row" style="margin-top:12px">
       <div><div class="lbl">Amount (Rp)</div><input type="number" id="amount" placeholder="0" min="0"/></div>
       <div><div class="lbl">Date</div><input type="date" id="edate"/></div>
     </div>
@@ -448,7 +503,7 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
 <!-- ─── SUMMARY ─── -->
 <div id="tab-summary" class="tab-content">
   <!-- View mode switcher -->
-  <div class="pills" style="margin-bottom:12px">
+  <div class="pills" id="summary-views" style="margin-bottom:12px">
     <button class="pill on" id="sv-month" onclick="setSummaryView('month')">Monthly</button>
     <button class="pill" id="sv-alltime" onclick="setSummaryView('alltime')">All Time</button>
     <button class="pill" id="sv-daily" onclick="setSummaryView('daily')">Daily</button>
@@ -467,7 +522,7 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
   <div id="sum-metrics" class="metric-grid"></div>
   <div id="sum-status"></div>
   <div class="card"><div class="lbl">Spending by category</div><div id="cat-bars"></div></div>
-  <div class="card"><div class="lbl">All entries this period</div><div id="all-entries"></div></div>
+  <div class="card"><div class="lbl">All entries this period</div><div id="cat-filter-chip"></div><div id="all-entries"></div></div>
 
   <!-- Daily view content -->
   <div id="daily-view-wrap" style="display:none">
@@ -504,6 +559,7 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
     <div style="font-size:12px;color:var(--text-mid);margin-bottom:6px">Your User ID (keep it safe, you need it with your PIN to log in on any device):</div>
     <div class="id-big" id="acct-id" style="font-size:20px;padding:10px">–</div>
     <button class="btn btn-full" onclick="copyUserId()">Copy User ID</button>
+    <button class="btn btn-full" onclick="openHelp()">❓ Help &amp; tutorial settings</button>
     <div style="font-size:11px;color:var(--text-dim)">Your data is saved to your account automatically. There is no PIN/ID recovery, so write the ID down and remember the PIN.</div>
   </div>
   <div class="card">
@@ -576,6 +632,10 @@ input,select,textarea{font-size:16px} /* prevents iOS zoom-on-focus */
 </div><!-- /app -->
 
 </div>
+
+<div id="modal" class="modal-back" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal-box" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="tour"><div id="tour-block"></div><div id="tour-hl"></div><div id="tour-card" role="dialog" aria-live="polite"></div></div>
 
 <script src="firebase-config.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>

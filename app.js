@@ -51,15 +51,17 @@ function sanitizePlan(p){
   return{id:isFinite(Number(p.id))?Number(p.id):Date.now(),item:str(p.item,80),price:n(p.price),monthly:n(p.monthly),alreadySaved:n(p.alreadySaved),months:Math.max(0,Math.round(n(p.months))),dateStr:str(p.dateStr,40),walletTotal:n(p.walletTotal),monthsWithWallet:Math.max(0,Math.round(n(p.monthsWithWallet))),prio:p.prio==='Want'?'Want':'Urgent',remaining:n(p.remaining),created:str(p.created,10)};
 }
 function sanitizeSettings(s){
-  const out={savingTarget:1000000,savedPlans:[],catTags:{},customCats:[...DEFAULT_CATS]};
+  const out={savingTarget:1000000,savedPlans:[],catTags:{},customCats:[...DEFAULT_CATS],userCategories:[],ui:{tutorialEnabled:true,tutorialDone:false,guideHidden:false}};
   if(!s||typeof s!=='object')return out;
   if(isFinite(Number(s.savingTarget))&&Number(s.savingTarget)>=0)out.savingTarget=Number(s.savingTarget);
   if(Array.isArray(s.savedPlans))out.savedPlans=s.savedPlans.map(sanitizePlan).filter(Boolean);
   if(s.catTags&&typeof s.catTags==='object'){for(const k of Object.keys(s.catTags)){if(k==='__proto__')continue;const v=s.catTags[k];if(v==='Urgent'||v==='Want')out.catTags[str(k,40)]=v;}}
   if(Array.isArray(s.customCats)){const c=s.customCats.filter(x=>typeof x==='string'&&/^[\w &\-]{1,30}$/.test(x));if(c.length)out.customCats=c;}
+  if(Array.isArray(s.userCategories)){const seen=new Set();for(const c of s.userCategories){const k=sanitizeUserCat(c);if(!k)continue;const key=k.kind+':'+k.name.toLowerCase();if(seen.has(key)||out.userCategories.length>=60)continue;seen.add(key);out.userCategories.push(k);}}
+  if(s.ui&&typeof s.ui==='object'){for(const f of['tutorialEnabled','tutorialDone','guideHidden'])if(typeof s.ui[f]==='boolean')out.ui[f]=s.ui[f];}
   return out;
 }
-function applySettings(s){savingTarget=s.savingTarget;savedPlans=s.savedPlans;catTags=s.catTags;customCats=s.customCats;}
+function applySettings(s){savingTarget=s.savingTarget;savedPlans=s.savedPlans;catTags=s.catTags;customCats=s.customCats;userCategories=s.userCategories;ui=s.ui;}
 
 /* ── cloud saving (diff-based: only changed months are written) ── */
 let cloudUser=null;                       // {uid,userId} while logged in
@@ -67,7 +69,7 @@ let lastSaved={months:{},settings:null};  // what the cloud is known to hold
 let saveTimer=null,timerPending=false,inflight=0,saveFailed=false,retryTimer=null;
 function monthKey(e){return(e.date||'').slice(0,7)||'undated';}
 function groupByMonth(list){const g={};for(const e of list){const k=monthKey(e);(g[k]=g[k]||[]).push(e);}return g;}
-function settingsJson(){return JSON.stringify({savingTarget,savedPlans,catTags,customCats});}
+function settingsJson(){return JSON.stringify({savingTarget,savedPlans,catTags,customCats,userCategories,ui});}
 function persist(){updateSessBar();scheduleSave();}
 function scheduleSave(){
   if(!cloudUser)return;
@@ -128,11 +130,6 @@ function walletBal(){
   return{totalSaved:ts,totalWithdrawn:tw,balance:ts-tw};
 }
 
-/* ── CATEGORY PILLS RENDER ── */
-function renderCatPills(){
-  const wrap=$('cat-pills-wrap');if(!wrap)return;
-  wrap.innerHTML=customCats.map(cat=>`<button class="pill${curCat===cat?' on':''}" data-cat="${esc(cat)}" onclick="setCat(this,this.dataset.cat)">${esc(cat)}</button>`).join('');
-}
 
 
 /* ── NAV ── */
@@ -163,8 +160,8 @@ function setType(t){
   document.getElementById('note-req').style.display=(t==='loan'||t==='withdrawal')?'inline':'none';
   document.getElementById('add-btn').style.display='block';
   document.getElementById('desc').placeholder=t==='loan'?'Required: lender, purpose, terms...':t==='withdrawal'?'Required: why are you taking out saving?':t==='saving'?'Optional note...':'Short description...';
-  if(t==='income'){incomeCat='Salary';document.querySelectorAll('#income-cat-pills .pill').forEach((p,i)=>{p.classList.toggle('on',i===0);});document.getElementById('income-adj-info').style.display='none';}
-  if(t==='expense'){if(!curCat||!customCats.includes(curCat))curCat='Eat';renderCatPills();resetCatSubs();}
+  if(t==='income'){incomeCat='Salary';renderIncomeCatPills();document.getElementById('income-adj-info').style.display='none';}
+  if(t==='expense'){if(!curCat||!expenseNames().includes(curCat))curCat='Eat';renderCatPills();resetCatSubs();}
   if(t==='loan'){document.getElementById('short-loan-warn').style.display='block';}
 }
 function resetCatSubs(){
@@ -349,7 +346,7 @@ function renderSummary(){
   document.getElementById('sum-status').innerHTML=sh;
 
   // Category bars
-  const cats={};f.filter(e=>e.type==='expense').forEach(e=>{
+  const cats=Object.create(null);f.filter(e=>e.type==='expense').forEach(e=>{
     let k=e.category;
     if(e.monthlySub)k+=` (${e.monthlySub})`;
     if(e.loanPaySub)k+=` (${e.loanPaySub})`;
@@ -359,12 +356,14 @@ function renderSummary(){
   const cc={Eat:'#10B981',Living:'#3B82F6',Entertainment:'#EF4444',Date:'#EC4899',Vehicle:'#F59E0B',Groceries:'#84CC16','Monthly (Fixed)':'#0EA5E9','Monthly (Variable)':'#8B5CF6','Loan Payment':'#F87171','Loan Payment (Short Term)':'#F87171','Loan Payment (Long Term)':'#818CF8',Adjustment:'#06B6D4','Adjustment (-)':'#06B6D4',Other:'#94A3B8'};
   document.getElementById('cat-bars').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>{
     const pct=exp>0?Math.round((amt/exp)*100):0;
-    const col=cc[cat]||Object.entries(cc).find(([k])=>cat.startsWith(k))?.[1]||'#94A3B8';
+    const col=catColor(cat)||(Object.prototype.hasOwnProperty.call(cc,cat)?cc[cat]:null)||Object.entries(cc).find(([k])=>cat.startsWith(k))?.[1]||'#94A3B8';
     return `<div class="bar-wrap"><div class="bar-row"><span>${esc(cat)}</span><span>${rp(amt)} (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div></div>`;
   }).join('')||'<div style="color:var(--text-dim);font-size:12px">No expense entries</div>';
 
   // All entries
-  const sorted=[...f].sort((a,b)=>{const d=new Date(b.date)-new Date(a.date);if(d!==0)return d;return b.id-a.id;});
+  const chip=$('cat-filter-chip');
+  if(chip)chip.innerHTML=catFilter?`<div class="chip">Showing only: <strong>${esc(catFilter.name)}</strong> (${esc(catFilter.kind)}) <button class="link-btn" onclick="clearCatFilter()">✕ Clear</button></div>`:'';
+  const sorted=[...f.filter(e=>!catFilter||matchesCat(e,catFilter))].sort((a,b)=>{const d=new Date(b.date)-new Date(a.date);if(d!==0)return d;return b.id-a.id;});
   document.getElementById('all-entries').innerHTML=sorted.length===0?'<div style="color:var(--text-dim);font-size:12px;padding:10px 0">No entries yet</div>':sorted.map(e=>{
     let cls=e.type==='income'?'e-inc':e.type==='saving'?'e-sav':e.type==='loan'?'e-loan':e.type==='withdrawal'?'e-wdr':'e-exp';
     if(e.isAdjustment&&e.type==='income')cls='e-adj-pos';
@@ -520,7 +519,7 @@ function renderTagEditor(){
   const box=$('tag-editor');
   if(!cats.length){box.innerHTML='<div style="color:var(--text-dim);font-size:12px">No expense categories yet.</div>';return;}
   box.innerHTML=cats.map(cat=>{
-    const cur=catTags[cat]||'Urgent';
+    const cur=tagOf(cat);
     return `<div class="tag-row" style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:0.5px solid var(--border)"><span style="font-size:13px">${esc(cat)}</span><div class="pills" style="margin:0;gap:4px"><button class="pill ${cur==='Urgent'?'on':''}" style="padding:3px 10px;font-size:11px" data-cat="${esc(cat)}" onclick="setCatTag(this.dataset.cat,'Urgent',this)">Urgent</button><button class="pill ${cur==='Want'?'on':''}" style="padding:3px 10px;font-size:11px" data-cat="${esc(cat)}" onclick="setCatTag(this.dataset.cat,'Want',this)">Want</button></div></div>`;
   }).join('');
 }
@@ -538,7 +537,7 @@ function buildReportPeriods(){
 function prevMonth(ym){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 function daysInMonth(ym){const[y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate();}
 const sumT=(arr,t)=>arr.filter(e=>e.type===t).reduce((s,e)=>s+e.amount,0);
-function catTotals(list){const map={};list.filter(e=>e.type==='expense').forEach(e=>{const k=e.isAdjustment?'Adjustment':e.category;map[k]=(map[k]||0)+e.amount;});return map;}
+function catTotals(list){const map=Object.create(null);list.filter(e=>e.type==='expense').forEach(e=>{const k=e.isAdjustment?'Adjustment':e.category;map[k]=(map[k]||0)+e.amount;});return map;}
 function loanStatus(){
   return entries.filter(e=>e.type==='loan').map(l=>{
     const total=l.loanTotal||l.amount;
@@ -551,7 +550,7 @@ function computeReport(period){
   const inc=sumT(f,'income'),exp=sumT(f,'expense'),sav=sumT(f,'saving'),wdr=sumT(f,'withdrawal');
   const net=sav-wdr,bal=inc-exp-net,minT=Math.max(savingTarget,inc*0.2),rate=inc>0?net/inc:0;
   const ct=catTotals(f);
-  const cats=Object.entries(ct).sort((a,b)=>b[1]-a[1]).map(([name,amt])=>({name,amt,pct:exp>0?amt/exp:0,tag:catTags[name]||'Urgent'}));
+  const cats=Object.entries(ct).sort((a,b)=>b[1]-a[1]).map(([name,amt])=>({name,amt,pct:exp>0?amt/exp:0,tag:tagOf(name)}));
   const urgent=cats.filter(c=>c.tag==='Urgent').reduce((s,c)=>s+c.amt,0);
   const want=exp-urgent;
   const loans=loanStatus();
@@ -569,7 +568,7 @@ function buildInsights(m){
   const inc=sumT(f,'income'),exp=sumT(f,'expense'),sav=sumT(f,'saving'),wdr=sumT(f,'withdrawal');
   const net=sav-wdr,minT=Math.max(savingTarget,inc*0.2),free=inc-exp-net;
   const ct=catTotals(f),prevCt=catTotals(filterPeriod(prevMonth(ym)));
-  const wantAmt=Object.entries(ct).filter(([k])=>catTags[k]==='Want').reduce((s,[,v])=>s+v,0);
+  const wantAmt=Object.entries(ct).filter(([k])=>tagOf(k)==='Want').reduce((s,[,v])=>s+v,0);
   const mo=m.monthly,wk=m.weekly;const add=(arr,t,text)=>arr.push({t,text});
   const lbl=fmtMonth(ym);
   if(inc>0){
@@ -582,7 +581,7 @@ function buildInsights(m){
   const top=Object.entries(ct).sort((a,b)=>b[1]-a[1]).slice(0,3);
   if(top.length)add(mo,'info','Biggest categories: '+top.map(([k,v])=>`${k} ${rp(v)} (${exp>0?Math.round(v/exp*100):0}%)`).join(', ')+'.');
   if(exp>0&&wantAmt/exp>0.3)add(mo,'warn',`Want-tagged spending is ${Math.round(wantAmt/exp*100)}% of expenses (${rp(wantAmt)}). Trimming a quarter of it would free about ${rp(wantAmt/4)} a month.`);
-  if(exp>0&&(ct['Other']||0)/exp>0.1)add(mo,'warn',`"Other" is ${Math.round(ct['Other']/exp*100)}% of spending. Add a clear note to each entry, or move repeated items to a proper category.`);
+  if(exp>0&&(ct['Other']||0)/exp>0.1)add(mo,'warn',`"Other" (an older category) is ${Math.round(ct['Other']/exp*100)}% of spending. Use your own categories for new entries to see where money goes.`);
   const jumps=Object.entries(ct).filter(([k,v])=>prevCt[k]>0&&v>prevCt[k]*1.3&&v-prevCt[k]>=100000).sort((a,b)=>(b[1]-prevCt[b[0]])-(a[1]-prevCt[a[0]])).slice(0,2);
   jumps.forEach(([k,v])=>add(mo,'warn',`${k} is up ${Math.round((v/prevCt[k]-1)*100)}% vs last month (+${rp(v-prevCt[k])}).`));
   const shortRem=m.loans.filter(l=>l.type==='Short Term').reduce((s,l)=>s+l.remaining,0);
@@ -775,8 +774,251 @@ function renderReminders(){
   document.getElementById('rem-want').innerHTML=wnt.length?wnt.map(p=>mkC(p,'reminder-card want')).join(''):'<div style="color:var(--text-dim);font-size:12px;margin-bottom:8px">No want reminders</div>';
 }
 
+/* ═══════════ v2: CATEGORIES, GUIDE, TUTORIAL ═══════════ */
+const CAT_ICONS=['🍔','☕','🛒','🏠','🚗','⛽','🎬','🎮','💊','🏋️','✈️','🎁','📱','💡','👕','📚','🐶','👶','💼','💰','📈','🏦','🧾','⭐'];
+const CAT_COLORS=['#3B82F6','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#06B6D4','#84CC16'];
+const NAME_RE=/^[\p{L}\p{N}][\p{L}\p{N} &\-\/.,+']{0,23}$/u;
+const BLOCKED_NAMES=['constructor','prototype','tostring','valueof','hasownproperty','isprototypeof','propertyisenumerable','tolocalestring','__proto__'];
+const INCOME_DEFAULTS=[{name:'Salary'},{name:'Bonus'},{name:'Freelance'},{name:'Investment'},{name:'Gift'},{name:'Adjustment',label:'Adjustment (+)'}];
+let userCategories=[];
+let ui={tutorialEnabled:true,tutorialDone:false,guideHidden:false};
+let catFilter=null;   // {kind,name} while "View transactions" is active in Summary
+let catEd=null;       // category editor state
+
+function sanitizeUserCat(c){
+  if(!c||typeof c!=='object')return null;
+  if(c.kind!=='expense'&&c.kind!=='income')return null;
+  const name=String(c.name==null?'':c.name).trim();
+  if(!NAME_RE.test(name)||BLOCKED_NAMES.includes(name.toLowerCase()))return null;
+  const id=/^[A-Za-z0-9\-]{1,24}$/.test(String(c.id))?String(c.id):'c'+Math.random().toString(36).slice(2,10);
+  return{id,kind:c.kind,name,icon:CAT_ICONS.includes(c.icon)?c.icon:'',color:/^#[0-9A-Fa-f]{6}$/.test(String(c.color))?String(c.color):CAT_COLORS[0]};
+}
+function tagOf(name){return Object.prototype.hasOwnProperty.call(catTags,name)?catTags[name]:'Urgent';}
+function userCats(kind){return userCategories.filter(c=>c.kind===kind);}
+function expenseNames(){return[...customCats.filter(c=>c!=='Other'),...userCats('expense').map(c=>c.name)];}
+function catColor(name){const u=userCategories.find(c=>c.kind==='expense'&&c.name===name);return u?u.color:null;}
+function matchesCat(e,f){
+  if(f.kind==='expense')return e.type==='expense'&&!e.isAdjustment&&e.category===f.name;
+  return e.type==='income'&&!e.isAdjustment&&(e.incomeCategory||'Income')===f.name;
+}
+function usageOf(kind,name){const l=entries.filter(e=>matchesCat(e,{kind,name}));return{n:l.length,total:l.reduce((s,e)=>s+e.amount,0)};}
+function catPill(c,on,fn){
+  const dot=c.color?`<span class="cdot" style="background:${esc(c.color)}"></span>`:'';
+  return`<button class="pill${on?' on':''}" data-cat="${esc(c.name)}" onclick="${fn}(this,this.dataset.cat)">${dot}${c.icon?esc(c.icon)+' ':''}${esc(c.label||c.name)}</button>`;
+}
+function createPill(kind){return`<button class="pill create" onclick="openCategoryEditor(null,'${kind}')">＋ Create Your Own Category</button>`;}
+function renderCatPills(){
+  const wrap=$('cat-pills-wrap');if(!wrap)return;
+  const list=[...customCats.filter(c=>c!=='Other').map(name=>({name})),...userCats('expense')];
+  wrap.innerHTML=list.map(c=>catPill(c,curCat===c.name,'setCat')).join('')+createPill('expense');
+}
+function renderIncomeCatPills(){
+  const wrap=$('income-cat-pills');if(!wrap)return;
+  const list=[...INCOME_DEFAULTS,...userCats('income')];
+  wrap.innerHTML=list.map(c=>catPill(c,incomeCat===c.name,'setIncomeCat')).join('')+createPill('income');
+}
+function renderAllCatPills(){renderCatPills();renderIncomeCatPills();}
+
+/* modal + toast */
+function openModal(html){$('modal-box').innerHTML=html;$('modal').classList.add('show');}
+function closeModal(){const m=$('modal');if(m){m.classList.remove('show');$('modal-box').innerHTML='';}}
+let toastTimer=null;
+function showToast(msg){const t=$('toast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3200);}
+
+/* category editor (create / edit) */
+function newCatId(){return'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function validateCatName(name,kind,selfId){
+  if(!name)return'Enter a name for your category.';
+  if(name.length>24)return'Keep the name to 24 characters or fewer.';
+  if(!NAME_RE.test(name)||BLOCKED_NAMES.includes(name.toLowerCase()))return'Use letters, numbers, spaces and & - / . , + only.';
+  const low=name.toLowerCase();
+  const reserved=kind==='expense'?DEFAULT_CATS:[...INCOME_DEFAULTS.map(c=>c.name),'Other Income','Income','Other'];
+  if(reserved.some(r=>r.toLowerCase()===low))return`"${name}" is a built-in or retired name. Please choose another.`;
+  if(userCategories.some(c=>c.kind===kind&&c.id!==selfId&&c.name.toLowerCase()===low))return`You already have a ${kind} category called "${name}".`;
+  if(!selfId&&userCategories.length>=60)return'You have reached the limit of 60 custom categories.';
+  return'';
+}
+function openCategoryEditor(id,kind){
+  const ex=id?userCategories.find(c=>c.id===id):null;
+  catEd={id:ex?ex.id:null,kind:ex?ex.kind:kind,oldName:ex?ex.name:'',icon:ex?ex.icon:'',color:ex?ex.color:CAT_COLORS[0]};
+  const used=ex?usageOf(ex.kind,ex.name):{n:0};
+  openModal(`<h3 style="font-family:'Syne',sans-serif;font-size:16px;margin-bottom:12px">${ex?'Edit category':'Create Your Own Category'}</h3>
+   ${ex?`<div style="font-size:12px;color:var(--text-mid);margin-bottom:10px">Type: <strong>${ex.kind==='expense'?'Expense':'Income'}</strong></div>`:`<div class="lbl">Type</div><div class="pills" id="ce-kind"><button class="pill${kind==='expense'?' on':''}" onclick="edKind('expense')">Expense</button><button class="pill${kind==='income'?' on':''}" onclick="edKind('income')">Income</button></div>`}
+   <div class="lbl" style="margin-top:6px">Name</div>
+   <input id="ce-name" type="text" maxlength="24" placeholder="e.g. Gym, Side gig" value="${esc(ex?ex.name:'')}" oninput="edPreview()" autocomplete="off"/>
+   <div class="lbl" style="margin-top:12px">Icon (optional)</div>
+   <div class="emoji-grid" id="ce-icons"><button class="${catEd.icon===''?'on':''}" data-i="" onclick="edIcon(this)">–</button>${CAT_ICONS.map(i=>`<button class="${catEd.icon===i?'on':''}" data-i="${i}" onclick="edIcon(this)">${i}</button>`).join('')}</div>
+   <div class="lbl" style="margin-top:12px">Color</div>
+   <div class="swatches" id="ce-colors">${CAT_COLORS.map(c=>`<button class="swatch${catEd.color===c?' on':''}" style="background:${c}" data-c="${c}" onclick="edColor(this)" aria-label="Color ${c}"></button>`).join('')}</div>
+   <div class="lbl" style="margin-top:12px">Preview</div><div id="ce-prev" class="pills"></div>
+   ${ex&&used.n>0?`<div class="alert alert-blue" style="margin-top:8px">${used.n} past transaction${used.n>1?'s':''} use this category. If you rename it, they will show the new name. Amounts, dates and notes are not changed.</div>`:''}
+   <div class="alert alert-red auth-err" id="ce-err" style="display:none"></div>
+   <div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" style="flex:1" onclick="saveCategory()">${ex?'Save changes':'Create category'}</button><button class="btn" onclick="${ex?'openManage()':'closeModal()'}">Cancel</button></div>`);
+  edPreview();
+  const inp=$('ce-name');if(inp&&!('ontouchstart' in window))inp.focus();
+}
+function edKind(k){catEd.kind=k;document.querySelectorAll('#ce-kind .pill').forEach((p,i)=>p.classList.toggle('on',(i===0)===(k==='expense')));}
+function edIcon(el){catEd.icon=el.dataset.i;document.querySelectorAll('#ce-icons button').forEach(b=>b.classList.remove('on'));el.classList.add('on');edPreview();}
+function edColor(el){catEd.color=el.dataset.c;document.querySelectorAll('#ce-colors .swatch').forEach(b=>b.classList.remove('on'));el.classList.add('on');edPreview();}
+function edPreview(){
+  const name=($('ce-name')||{value:''}).value.trim()||'Category name';
+  const p=$('ce-prev');if(p)p.innerHTML=`<span class="pill on" style="pointer-events:none"><span class="cdot" style="background:${esc(catEd.color)}"></span>${catEd.icon?esc(catEd.icon)+' ':''}${esc(name)}</span>`;
+}
+function saveCategory(){
+  const name=$('ce-name').value.trim().replace(/\s+/g,' ');
+  const err=validateCatName(name,catEd.kind,catEd.id);
+  const box=$('ce-err');
+  if(err){box.textContent=err;box.style.display='block';return;}
+  if(!catEd.id){
+    const c={id:newCatId(),kind:catEd.kind,name,icon:catEd.icon,color:catEd.color};
+    userCategories.push(c);persist();closeModal();
+    if(c.kind==='expense'&&curType==='expense'){curCat=name;resetCatSubs();}
+    if(c.kind==='income'&&curType==='income')incomeCat=name;
+    renderAllCatPills();
+    showToast(`Category "${name}" created and ready to use.`);
+  }else{
+    const c=userCategories.find(x=>x.id===catEd.id);if(!c){closeModal();return;}
+    const old=c.name;let renamed=0;
+    c.name=name;c.icon=catEd.icon;c.color=catEd.color;
+    if(old!==name){
+      entries.forEach(e=>{if(c.kind==='expense'&&e.type==='expense'&&!e.isAdjustment&&e.category===old){e.category=name;renamed++;}
+        else if(c.kind==='income'&&e.type==='income'&&!e.isAdjustment&&e.incomeCategory===old){e.incomeCategory=name;renamed++;}});
+      if(Object.prototype.hasOwnProperty.call(catTags,old)){catTags[name]=catTags[old];delete catTags[old];}
+      if(curCat===old)curCat=name;if(incomeCat===old)incomeCat=name;
+    }
+    persist();renderAllCatPills();refreshCurrent();openManage();
+    showToast(`Category updated${renamed?` (${renamed} transaction${renamed>1?'s':''} now show the new name)`:''}.`);
+  }
+}
+
+/* manage / delete / view */
+function openManage(){
+  const row=(c)=>{const u=usageOf(c.kind,c.name);return`<div class="entry-row" style="align-items:center"><div><div class="e-name"><span class="cdot" style="background:${esc(c.color)}"></span>${c.icon?esc(c.icon)+' ':''}${esc(c.name)}</div><div class="e-meta">${u.n} transaction${u.n===1?'':'s'}</div></div><div style="display:flex;gap:2px;flex-shrink:0"><button class="link-btn" onclick="viewCat('${c.kind}',${JSON.stringify(c.name).replace(/"/g,'&quot;')})">View</button><button class="link-btn" onclick="openCategoryEditor('${esc(c.id)}')">Edit</button><button class="link-btn" style="color:var(--red)" onclick="askDeleteCat('${esc(c.id)}')">Delete</button></div></div>`;};
+  const sect=(title,kind)=>{const l=userCats(kind);return`<div class="lbl" style="margin-top:12px">${title}</div>${l.length?l.map(row).join(''):'<div style="font-size:12px;color:var(--text-dim);padding:4px 0 8px">None yet.</div>'}`;};
+  const legacy=[['expense','Other',usageOf('expense','Other')],['income','Other Income',usageOf('income','Other Income')]].filter(x=>x[2].n>0);
+  openModal(`<h3 style="font-family:'Syne',sans-serif;font-size:16px;margin-bottom:4px">Your categories</h3>
+   <div style="font-size:12px;color:var(--text-dim)">Built-in categories can't be edited. Create your own for anything else.</div>
+   ${sect('Expense categories','expense')}${sect('Income categories','income')}
+   ${legacy.length?`<div class="lbl" style="margin-top:12px">Legacy (retired from the picker)</div>${legacy.map(([k,n,u])=>`<div class="entry-row" style="align-items:center"><div><div class="e-name">${esc(n)}</div><div class="e-meta">${u.n} transaction${u.n===1?'':'s'} · ${rp(u.total)} · kept exactly as recorded</div></div><button class="link-btn" onclick="viewCat('${k}','${n}')">View</button></div>`).join('')}<div style="font-size:11px;color:var(--text-dim);margin-top:4px">These past transactions stay in your history, summaries and reports.</div>`:''}
+   <div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-primary" style="flex:1" onclick="openCategoryEditor(null,'${curType==='income'?'income':'expense'}')">＋ New category</button><button class="btn" onclick="closeModal()">Close</button></div>`);
+}
+function askDeleteCat(id){
+  const c=userCategories.find(x=>x.id===id);if(!c)return;
+  const u=usageOf(c.kind,c.name);
+  openModal(`<h3 style="font-family:'Syne',sans-serif;font-size:16px;margin-bottom:10px">Delete "${esc(c.name)}"?</h3>
+   ${u.n>0?`<div class="alert alert-orange"><strong>${u.n} transaction${u.n>1?'s':''} (${rp(u.total)}) use this category.</strong><br>Nothing is deleted from your history. These transactions keep the name "${esc(c.name)}" and stay visible in your lists, summaries and reports. You just won't be able to pick it for new entries (unless you create it again).</div>`:`<div style="font-size:13px;color:var(--text-mid);margin-bottom:10px">No transactions use this category.</div>`}
+   <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-danger" style="flex:1" onclick="doDeleteCat('${esc(c.id)}')">Delete category</button><button class="btn" onclick="openManage()">Cancel</button></div>`);
+}
+function doDeleteCat(id){
+  const c=userCategories.find(x=>x.id===id);if(!c)return;
+  const u=usageOf(c.kind,c.name);
+  userCategories=userCategories.filter(x=>x.id!==id);
+  if(c.kind==='expense'&&curCat===c.name){curCat='Eat';resetCatSubs();}
+  if(c.kind==='income'&&incomeCat===c.name)incomeCat='Salary';
+  persist();renderAllCatPills();refreshCurrent();openManage();
+  showToast(`Category "${c.name}" deleted.${u.n?` ${u.n} past transaction${u.n>1?'s':''} kept.`:''}`);
+}
+function viewCat(kind,name){
+  closeModal();catFilter={kind,name};nav('summary');setSummaryView('alltime');
+}
+function clearCatFilter(){catFilter=null;renderSummary();}
+
+/* getting-started guide */
+function renderGuide(){
+  const g=$('guide-card'),s=$('guide-show');if(!g||!s)return;
+  g.style.display=ui.guideHidden?'none':'block';s.style.display=ui.guideHidden?'block':'none';
+}
+function hideGuide(){ui.guideHidden=true;persist();renderGuide();showToast('Guide hidden. Bring it back from the ? button or the link on the Log page.');}
+function showGuide(){ui.guideHidden=false;persist();closeModal();if(activeTab()!=='log')nav('log');renderGuide();window.scrollTo(0,0);}
+
+/* help menu */
+function openHelp(){
+  openModal(`<h3 style="font-family:'Syne',sans-serif;font-size:16px;margin-bottom:12px">Help &amp; tutorial</h3>
+   <button class="btn btn-primary btn-full" onclick="startTour()">▶ Start the tutorial</button>
+   <button class="btn btn-full" id="tut-toggle" onclick="toggleTutorial()">Show tutorial automatically: ${ui.tutorialEnabled?'ON (tap to turn off)':'OFF (tap to turn on)'}</button>
+   <button class="btn btn-full" onclick="showGuide()">📘 ${ui.guideHidden?'Show':'Go to'} the getting-started guide</button>
+   <button class="btn btn-full" onclick="closeModal();openManage()">🏷 Manage my categories</button>
+   <button class="btn btn-full" onclick="closeModal();nav('backup')">👤 Account &amp; backup</button>
+   <button class="btn" onclick="closeModal()">Close</button>`);
+}
+function toggleTutorial(){
+  ui.tutorialEnabled=!ui.tutorialEnabled;
+  if(ui.tutorialEnabled)ui.tutorialDone=false;   // turning it back on = show it again next time
+  persist();openHelp();
+  showToast(ui.tutorialEnabled?'Tutorial turned on. It will show the next time you open the app.':'Tutorial turned off. You can still start it any time.');
+}
+
+/* guided tour (spotlight + tooltip) */
+const TOUR_STEPS=[
+  {tab:'log',sel:null,title:'Welcome! 👋',text:'This quick tour shows you around in about a minute. You can skip it at any time and reopen it later from the ? button.'},
+  {tab:'log',sel:'#guide-card',alt:'#guide-show',title:'Getting-started guide',text:'This card explains accounts, categories, summaries and how your data is stored. Hide it whenever you like. It stays one tap away.'},
+  {tab:'log',sel:'#entry-type-pills',title:'1. Choose what to record',text:'Expense, Income, Saving, Take Out Saving (move money out of your wallet) or Loan.'},
+  {tab:'log',sel:'#cat-pills-wrap',title:'2. Pick a category',text:'Categories group your money. Need your own? Tap “＋ Create Your Own Category” to add a name, icon and color. Use ⚙ Manage to edit or delete them.'},
+  {tab:'log',sel:'#amount-row',title:'3. Amount and date',text:'Enter the amount in Rupiah and the date. A short note helps you remember it later.'},
+  {tab:'log',sel:'#add-btn',title:'4. Add the entry',text:'Entries save to your account automatically. Watch the Saved indicator at the top of the screen.'},
+  {tab:'log',sel:'.nav',title:'Your sections',text:'Log, Wallet (savings), Loans, Summary, Report, Backup and Plan. Swipe this bar sideways on a phone.'},
+  {tab:'wallet',sel:'.wallet-hero',title:'Wallet',text:'Your savings balance and progress toward the monthly target: 20% of income or Rp 1.000.000, whichever is higher.'},
+  {tab:'loans',sel:'#tab-loans .card',title:'Loans',text:'Each loan gets its own card. Log loan payments as an expense and link them to a loan to see its progress bar.'},
+  {tab:'summary',sel:'#summary-views',title:'Summaries',text:'View a month, all time, or a single day. Balance = income − expenses − net saving. Every past entry is listed below, newest first.'},
+  {tab:'report',sel:'#tab-report .card',title:'Reports',text:'Choose a month, tag categories as Urgent or Want, then print or download a PDF, Excel or Word report.'},
+  {tab:'backup',sel:'#tab-backup .card',title:'Your account',text:'Your User ID lives here. You need it and your PIN to log in on another device. You can also back up, restore and log out.'},
+  {tab:'plan',sel:'#tab-plan .card',title:'Plan a purchase',text:'See how many months it takes to save for something, and keep reminders for what you want to buy.'},
+  {tab:'log',sel:'#help-btn',noScroll:true,title:'You\'re all set 🎉',text:'Tap the ? button any time to restart this tutorial, turn it on or off, reopen the guide or manage your categories.'}
+];
+let tour={on:false,i:0};
+function resolveTourTarget(s){
+  const pick=q=>{const el=q?document.querySelector(q):null;return el&&(el.offsetParent!==null||getComputedStyle(el).position==='fixed')?el:null;};
+  return pick(s.sel)||pick(s.alt);
+}
+function startTour(){closeModal();tour={on:true,i:0};$('tour').classList.add('on');showTourStep();}
+function showTourStep(){
+  const s=TOUR_STEPS[tour.i];
+  if(s.tab&&activeTab()!==s.tab)nav(s.tab);
+  if(s.tab==='log'&&curType!=='expense'&&s.sel!=='#help-btn')setType('expense');
+  const last=tour.i===TOUR_STEPS.length-1;
+  $('tour-card').innerHTML=`<div style="font-size:10px;color:var(--text-dim);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px">Step ${tour.i+1} of ${TOUR_STEPS.length}</div>
+   <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;margin-bottom:6px">${s.title}</div>
+   <div style="font-size:13px;color:var(--text-mid);line-height:1.55;margin-bottom:12px">${s.text}</div>
+   <div style="display:flex;align-items:center;gap:8px">
+     <button class="link-btn" style="margin-right:auto;color:var(--text-dim)" onclick="endTour(true,true)">${last?'':'Skip tutorial'}</button>
+     ${tour.i>0?'<button class="btn" style="padding:6px 12px" onclick="tourBack()">Back</button>':''}
+     <button class="btn btn-primary" style="padding:6px 14px" onclick="tourNext()">${last?'Done':(tour.i===0?'Start':'Next')}</button>
+   </div>`;
+  const t=resolveTourTarget(s);
+  if(t&&!s.noScroll&&t.scrollIntoView)t.scrollIntoView({block:'center'});
+  if(s.noScroll)window.scrollTo(0,0);
+  requestAnimationFrame(()=>{positionTour();requestAnimationFrame(positionTour);});
+}
+function positionTour(){
+  if(!tour.on)return;
+  const s=TOUR_STEPS[tour.i],t=resolveTourTarget(s),hl=$('tour-hl'),card=$('tour-card'),tb=$('tour-block');
+  if(!t){hl.style.display='none';tb.classList.add('dim');card.style.left='50%';card.style.top='50%';card.style.transform='translate(-50%,-50%)';return;}
+  tb.classList.remove('dim');hl.style.display='block';card.style.transform='none';
+  const r=t.getBoundingClientRect(),pad=6,vw=window.innerWidth,vh=window.innerHeight;
+  hl.style.left=(r.left-pad)+'px';hl.style.top=(r.top-pad)+'px';hl.style.width=(r.width+pad*2)+'px';hl.style.height=(r.height+pad*2)+'px';
+  const ch=card.offsetHeight,cw=card.offsetWidth,below=vh-(r.bottom+pad),above=r.top-pad;
+  let top;if(below>=ch+14)top=r.bottom+pad+10;else if(above>=ch+14)top=r.top-pad-ch-10;else top=vh-ch-12;
+  card.style.top=Math.max(8,top)+'px';
+  card.style.left=Math.min(Math.max(12,r.left+r.width/2-cw/2),vw-cw-12)+'px';
+}
+function tourNext(){if(tour.i>=TOUR_STEPS.length-1){endTour(true,false);return;}tour.i++;showTourStep();}
+function tourBack(){if(tour.i>0){tour.i--;showTourStep();}}
+function endTour(markDone,skipped){
+  if(!tour.on)return;
+  tour.on=false;$('tour').classList.remove('on');
+  if(markDone&&!ui.tutorialDone){ui.tutorialDone=true;persist();}
+  if(markDone)window.scrollTo(0,0);
+  if(skipped)showToast('Tutorial skipped. Reopen it any time from the ? button.');
+}
+window.addEventListener('resize',()=>{if(tour.on)positionTour();});
+window.addEventListener('scroll',()=>{if(tour.on)requestAnimationFrame(positionTour);},{passive:true});
+document.addEventListener('keydown',e=>{
+  if(tour.on){if(e.key==='Escape')endTour(true,true);else if(e.key==='ArrowRight')tourNext();else if(e.key==='ArrowLeft')tourBack();return;}
+  if(e.key==='Escape')closeModal();
+});
+
 /* ── BACKUP (optional extra copy; your data is already saved to your account) ── */
-function getBkPayload(){return JSON.stringify({version:'fa-cloud-1',exportedAt:new Date().toISOString(),entries,savingTarget,savedPlans,catTags,customCats},null,2);}
+function getBkPayload(){return JSON.stringify({version:'fa-cloud-1',exportedAt:new Date().toISOString(),entries,savingTarget,savedPlans,catTags,customCats,userCategories},null,2);}
 function exportBackup(){copyText(getBkPayload(),'✓ Backup copied!\n\n1. Open Notepad / Notes\n2. Paste\n3. Save as finance_backup.json');}
 function showBackupData(){const ta=$('backup-ta');ta.style.display=ta.style.display==='none'?'block':'none';if(ta.style.display==='block')ta.value=getBkPayload();}
 function restoreBackup(){
@@ -787,16 +1029,17 @@ function restoreBackup(){
     const d=JSON.parse(txt);if(!d||!Array.isArray(d.entries))throw new Error('Invalid format');
     const clean=d.entries.map(sanitizeEntry).filter(Boolean);const skipped=d.entries.length-clean.length;
     if(!confirm(`Restore ${clean.length} entries${skipped?` (${skipped} invalid skipped)`:''}?\nThis REPLACES your current ${entries.length} entries in your account.`))return;
-    const s=sanitizeSettings({savingTarget:d.savingTarget,savedPlans:d.savedPlans,catTags:d.catTags,customCats:d.customCats});
+    const s=sanitizeSettings({savingTarget:d.savingTarget,savedPlans:d.savedPlans,catTags:d.catTags,customCats:d.customCats,userCategories:Array.isArray(d.userCategories)?d.userCategories:userCategories});
+    s.ui=ui;   // tutorial/guide preferences are not part of a backup
     entries=clean;applySettings(s);persist();
-    $('saving-target').value=savingTarget;$('restore-ta').value='';renderCatPills();
+    $('saving-target').value=savingTarget;$('restore-ta').value='';renderAllCatPills();
     say('var(--green)',`✓ Restored ${entries.length} entries.`+(skipped?` ${skipped} invalid skipped.`:''));
   }catch(err){say('var(--red)','Failed: '+err.message);}
 }
 function clearAll(){
   if(!confirm('Delete ALL entries, plans and settings from your account? This also deletes them in the cloud and cannot be undone.'))return;
   if(!confirm('Last check: really delete everything? (Tip: copy a backup first.)'))return;
-  entries=[];applySettings(sanitizeSettings(null));persist();$('saving-target').value=savingTarget;renderCatPills();alert('All data cleared.');
+  entries=[];{const s=sanitizeSettings(null);s.ui=ui;applySettings(s);}persist();$('saving-target').value=savingTarget;curCat='Eat';incomeCat='Salary';renderAllCatPills();alert('All data cleared.');
 }
 function renderAccount(){const el=$('acct-id');if(el)el.textContent=cloudUser?cloudUser.userId:'–';}
 function copyUserId(){if(cloudUser)copyText(cloudUser.userId,'User ID copied: '+cloudUser.userId);}
@@ -848,6 +1091,7 @@ async function doLogout(){
   try{await FA.logout();}catch(e){alert('Could not log out: '+e.message);}
 }
 function resetState(){
+  endTour(false,false);closeModal();catFilter=null;
   clearTimeout(saveTimer);clearTimeout(retryTimer);timerPending=false;inflight=0;saveFailed=false;
   cloudUser=null;entries=[];lastSaved={months:{},settings:null};applySettings(sanitizeSettings(null));
   savedPlans=[];lastPlan=null;pendWdr=null;summaryMode='month';summaryMonth=null;curType='expense';curCat='Eat';
@@ -877,7 +1121,8 @@ async function enterApp(u){
   hide('auth-loading');$('auth-screen').style.display='none';$('app-shell').style.display='block';
   $('user-id-label').textContent='ID: '+u.userId;
   $('saving-target').value=savingTarget;$('edate').value=todayStr();
-  curCat='Eat';renderCatPills();setType('expense');nav('log');updateSessBar();setSync();
+  curCat='Eat';incomeCat='Salary';renderAllCatPills();renderGuide();setType('expense');nav('log');updateSessBar();setSync();
+  if(ui.tutorialEnabled&&!ui.tutorialDone)setTimeout(()=>{if(cloudUser&&!tour.on)startTour();},500);
 }
 function retryLoad(){if(cloudUser){hide('auth-loaderr');enterApp(cloudUser);}}
 function initCloud(){
