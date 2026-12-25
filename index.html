@@ -243,6 +243,55 @@ details.g-sec[open] summary::after{content:'–'}
 #tour-block.dim{background:rgba(5,10,20,.75)}
 #tour-hl{position:fixed;z-index:1001;border-radius:12px;box-shadow:0 0 0 9999px rgba(5,10,20,.75),0 0 0 2px var(--blue-light);pointer-events:none;transition:all .18s;display:none}
 #tour-card{position:fixed;z-index:1002;width:min(92vw,340px);background:var(--navy-card);border:0.5px solid var(--border-hover);border-radius:var(--radius);padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+
+/* ===== v3: Home dashboard + charts (dark, playful) ===== */
+.hero{background:#FFD84D;color:#1B1B3A;border-radius:32px;padding:22px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;animation:rise .45s ease both}
+.hero small{display:block;color:#4A4A6A;font-size:12px}
+.hero .big{display:block;font-family:'Syne',sans-serif;font-size:30px;font-weight:800;line-height:1.1;margin:4px 0;word-break:break-word}
+.hero span{font-size:13px;font-weight:600}
+.coin{flex:none;width:64px;height:64px;cursor:pointer}
+.wig{animation:wig .6s ease}
+@keyframes wig{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg) scale(1.08)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:none}}
+.rise{animation:rise .45s ease both}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.mc{border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-mid)}
+.mc b{font-family:'Syne',sans-serif;font-size:16px;word-break:break-word}
+.mc.in{background:rgba(52,211,153,.13);border:0.5px solid rgba(52,211,153,.35)}.mc.in b{color:#34D399}
+.mc.out{background:rgba(255,122,122,.13);border:0.5px solid rgba(255,122,122,.35)}.mc.out b{color:#FF7A7A}
+.mbal{border-radius:20px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--navy-card);border:0.5px solid var(--border);margin-bottom:10px;font-size:13px}
+.mbal b{font-family:'Syne',sans-serif;font-size:17px}.mbal.pos b{color:#34D399}.mbal.neg b{color:#FF7A7A}
+.mbal small{flex-basis:100%;color:var(--text-dim);font-size:11px}
+.all{background:var(--navy-card);border:0.5px solid var(--border);border-radius:24px;padding:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.all small{display:block;color:var(--text-dim);font-size:10.5px;margin-bottom:2px}.all b{font-size:12.5px;word-break:break-word}
+.mo{display:flex;align-items:center;gap:4px;background:var(--navy-card);border:0.5px solid var(--border);border-radius:99px;padding:3px}
+.mo button{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.07);color:var(--text);border:0;cursor:pointer;font-size:16px}
+.mo button:disabled{opacity:.3;cursor:default}
+.mo select{width:auto;border:0;background:transparent;font-weight:700;padding:4px 6px}
+.row-b{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.hd{font-family:'Syne',sans-serif;font-size:15px;margin:0}
+.seg{display:flex;background:rgba(255,255,255,.06);border-radius:99px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--text-dim);padding:5px 12px;border-radius:99px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;min-height:0}
+.seg button.on{background:var(--blue);color:#fff}
+.pie-wrap{display:flex;gap:14px;align-items:center}
+@media(max-width:480px){.pie-wrap{flex-direction:column}}
+.donut{width:160px;height:160px;flex:none;animation:pop .5s ease both}
+.donut text{pointer-events:none}
+.sl{cursor:pointer;transition:opacity .2s,stroke-width .2s;outline:none}.sl.dim{opacity:.35}.sl:focus-visible{stroke:#fff}
+.pie-lg{flex:1;width:100%;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pl{display:flex;align-items:center;gap:8px;background:transparent;border:0;color:var(--text);padding:6px 8px;border-radius:10px;font-size:12.5px;cursor:pointer;text-align:left;font-family:inherit;min-height:0}
+.pl:hover,.pl.on{background:rgba(255,255,255,.08)}.pl i{width:10px;height:10px;border-radius:50%;flex:none}
+.pl .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl .pa{color:var(--text-mid);white-space:nowrap}.pl .pp{font-weight:700;min-width:46px;text-align:right}
+.detail{margin-top:10px;font-size:12.5px;color:var(--text-mid);background:rgba(255,255,255,.04);border-radius:14px;padding:10px 12px;line-height:1.5}.detail b{color:var(--text)}
+.cap{font-size:11px;color:var(--text-dim);margin-bottom:6px}
+.tchips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}
+.tchips button{display:inline-flex;align-items:center;gap:6px;border:0.5px solid var(--border);background:transparent;color:var(--text-dim);border-radius:99px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit;min-height:0}
+.tchips button.on{background:rgba(255,255,255,.1);color:var(--text)}.tchips i{width:9px;height:9px;border-radius:50%}
+.trend{width:100%;height:auto;display:block}.trend .bar{animation:pop .4s ease both;transform-box:fill-box;transform-origin:bottom}
+.empty{font-size:12.5px;color:var(--text-mid);background:rgba(255,255,255,.04);border-radius:14px;padding:14px;text-align:center}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.nav-btn{flex:1 0 auto;padding:7px 12px}
 </style>
 </head>
 <body>
@@ -320,7 +369,8 @@ details.g-sec[open] summary::after{content:'–'}
 
 <!-- NAV: Log | Wallet | Loans | Summary | Report | Backup | Plan -->
 <div class="nav">
-  <button class="nav-btn on" onclick="nav('log')">Log</button>
+  <button class="nav-btn on" onclick="nav('home')">Home</button>
+  <button class="nav-btn" onclick="nav('log')">Log</button>
   <button class="nav-btn" onclick="nav('wallet')">Wallet</button>
   <button class="nav-btn" onclick="nav('loans')">Loans</button>
   <button class="nav-btn" onclick="nav('summary')">Summary</button>
@@ -330,7 +380,14 @@ details.g-sec[open] summary::after{content:'–'}
 </div>
 
 <!-- ─── LOG ─── -->
-<div id="tab-log" class="tab-content on">
+<div id="tab-home" class="tab-content on">
+  <div id="home-top"></div>
+  <div id="home-hero" class="hero"></div>
+  <div id="home-month"></div>
+  <div id="home-alltime"></div>
+  <button class="btn btn-primary btn-full" style="margin:2px 0 14px" onclick="nav('log')">＋ Add an entry</button>
+  <div class="card" id="home-pie"></div>
+  <div class="card" id="home-trend"></div>
   <div id="guide-wrap">
    <div id="guide-card" class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -348,7 +405,7 @@ details.g-sec[open] summary::after{content:'–'}
     <details class="g-sec"><summary>B. Understanding your financial data</summary><div class="g-body">
       <p><strong>Recording money.</strong> Log tab → choose a type (Expense, Income, Saving, Take Out Saving, Loan) → pick a category → enter amount, date and a note → <em>Add entry</em>.</p>
       <p><strong>Categories.</strong> Each entry has a category such as Eat or Salary. Need another one? Tap <em>＋ Create Your Own Category</em> (name, icon, color) and use <em>⚙ Manage</em> to edit or delete yours. Older “Other” entries stay exactly as recorded.</p>
-      <p><strong>Reading summaries.</strong> The Summary tab shows a month, all time, or a single day. Balance = income − expenses − net saving (saved minus taken out). The Wallet tab tracks savings against your target: 20% of income or Rp 1.000.000, whichever is higher.</p>
+      <p><strong>Reading summaries.</strong> Home shows your balance (income − expenses) for all time and for the month you pick, with charts you can tap. The Summary tab goes deeper: a month, all time, or a single day. Savings are tracked separately in the Wallet tab against your target: 20% of income or Rp 1.000.000, whichever is higher.</p>
       <p><strong>Reports.</strong> In the Report tab pick a month, tag categories as Urgent or Want, then print or download PDF, Excel or Word.</p>
       <p><strong>How it is stored.</strong> Entries are saved automatically to your account in the cloud, grouped by month. Watch the Saved indicator at the top. Edits made offline sync when you reconnect, and logging in on another device shows the same data.</p>
       <p><strong>Finding old entries.</strong> Summary → pick a month tab, <em>Daily</em> and a date, or <em>All Time</em>. Every entry is listed, newest first. Tap ✕ to delete one.</p>
@@ -357,6 +414,9 @@ details.g-sec[open] summary::after{content:'–'}
    </div>
    <button id="guide-show" class="link-btn" style="display:none;margin-bottom:10px" onclick="showGuide()">📘 Show getting-started guide</button>
   </div>
+</div>
+
+<div id="tab-log" class="tab-content">
   <div class="card">
     <div class="lbl">Entry type</div>
     <div class="pills" id="entry-type-pills" style="margin-bottom:14px">
@@ -522,6 +582,7 @@ details.g-sec[open] summary::after{content:'–'}
   <div id="sum-metrics" class="metric-grid"></div>
   <div id="sum-status"></div>
   <div class="card"><div class="lbl">Spending by category</div><div id="cat-bars"></div></div>
+  <div class="card" id="sum-trend-card"><div id="sum-trend"></div></div>
   <div class="card"><div class="lbl">All entries this period</div><div id="cat-filter-chip"></div><div id="all-entries"></div></div>
 
   <!-- Daily view content -->

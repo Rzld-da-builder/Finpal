@@ -137,8 +137,9 @@ function nav(t){
   document.querySelectorAll('.tab-content').forEach(el=>el.classList.remove('on'));
   document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('on'));
   document.getElementById('tab-'+t).classList.add('on');
-  const tabs=['log','wallet','loans','summary','report','backup','plan'];
+  const tabs=['home','log','wallet','loans','summary','report','backup','plan'];
   document.querySelectorAll('.nav-btn')[tabs.indexOf(t)].classList.add('on');
+  if(t==='home')renderHome();
   if(t==='summary'){renderSummaryTab();}
   if(t==='wallet')renderWallet();
   if(t==='loans')renderLoans();
@@ -265,7 +266,8 @@ function addEntry(){
 function activeTab(){const on=document.querySelector('.tab-content.on');return on?on.id.replace('tab-',''):'log';}
 function refreshCurrent(){
   const t=activeTab();
-  if(t==='summary'){if(summaryMode==='daily')renderDailySummary();else{if(summaryMode==='month')buildMonthTabs();renderSummary();}}
+  if(t==='home')renderHome();
+  else if(t==='summary'){if(summaryMode==='daily')renderDailySummary();else{if(summaryMode==='month')buildMonthTabs();renderSummary();}}
   else if(t==='wallet')renderWallet();else if(t==='loans')renderLoans();else if(t==='plan')renderReminders();
   else if(t==='report'){buildReportPeriods();renderTagEditor();renderReport();}
 }
@@ -293,7 +295,7 @@ function setSummaryView(mode){
   document.getElementById('sum-metrics').style.display=showMonthly?'grid':'none';
   document.getElementById('sum-status').style.display=showMonthly?'block':'none';
   document.querySelectorAll('#tab-summary .card').forEach(c=>{
-    if(c.querySelector('#cat-bars')||c.querySelector('#all-entries'))c.style.display=showMonthly?'block':'none';
+    if(c.querySelector('#cat-bars')||c.querySelector('#sum-trend')||c.querySelector('#all-entries'))c.style.display=showMonthly?'block':'none';
   });
   document.getElementById('daily-view-wrap').style.display=mode==='daily'?'block':'none';
   if(mode==='month'){buildMonthTabs();renderSummary();}
@@ -327,7 +329,7 @@ function renderSummary(){
   const exp=f.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amount,0);
   const sav=f.filter(e=>e.type==='saving').reduce((s,e)=>s+e.amount,0);
   const wdr=f.filter(e=>e.type==='withdrawal').reduce((s,e)=>s+e.amount,0);
-  const net=sav-wdr;const bal=inc-exp-net;
+  const net=sav-wdr;const bal=inc-exp;
   const minT=Math.max(savingTarget,inc*0.2);
   const adjInc=f.filter(e=>e.type==='income'&&e.isAdjustment).reduce((s,e)=>s+e.amount,0);
   const adjExp=f.filter(e=>e.type==='expense'&&e.isAdjustment).reduce((s,e)=>s+e.amount,0);
@@ -345,22 +347,8 @@ function renderSummary(){
   if(inc>0){if(wdr>0)sh+=`<div class="alert alert-orange">⚠ Withdrew ${rp(wdr)} from savings this period.</div>`;sh+=net>=minT?`<div class="alert alert-green">Saving target met! ${rp(net)} of ${rp(minT)}.</div>`:`<div class="alert alert-orange">Need ${rp(minT-net)} more to hit ${rp(minT)} target.</div>`;}
   document.getElementById('sum-status').innerHTML=sh;
 
-  // Category bars
-  const cats=Object.create(null);f.filter(e=>e.type==='expense').forEach(e=>{
-    let k=e.category;
-    if(e.monthlySub)k+=` (${e.monthlySub})`;
-    if(e.loanPaySub)k+=` (${e.loanPaySub})`;
-    if(e.isAdjustment)k='Adjustment (-)';
-    cats[k]=(cats[k]||0)+e.amount;
-  });
-  const cc={Eat:'#10B981',Living:'#3B82F6',Entertainment:'#EF4444',Date:'#EC4899',Vehicle:'#F59E0B',Groceries:'#84CC16','Monthly (Fixed)':'#0EA5E9','Monthly (Variable)':'#8B5CF6','Loan Payment':'#F87171','Loan Payment (Short Term)':'#F87171','Loan Payment (Long Term)':'#818CF8',Adjustment:'#06B6D4','Adjustment (-)':'#06B6D4',Other:'#94A3B8'};
-  document.getElementById('cat-bars').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([cat,amt])=>{
-    const pct=exp>0?Math.round((amt/exp)*100):0;
-    const col=catColor(cat)||(Object.prototype.hasOwnProperty.call(cc,cat)?cc[cat]:null)||Object.entries(cc).find(([k])=>cat.startsWith(k))?.[1]||'#94A3B8';
-    return `<div class="bar-wrap"><div class="bar-row"><span>${esc(cat)}</span><span>${rp(amt)} (${pct}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div></div>`;
-  }).join('')||'<div style="color:var(--text-dim);font-size:12px">No expense entries</div>';
+  renderPie('sum');renderTrend('sum');
 
-  // All entries
   const chip=$('cat-filter-chip');
   if(chip)chip.innerHTML=catFilter?`<div class="chip">Showing only: <strong>${esc(catFilter.name)}</strong> (${esc(catFilter.kind)}) <button class="link-btn" onclick="clearCatFilter()">✕ Clear</button></div>`:'';
   const sorted=[...f.filter(e=>!catFilter||matchesCat(e,catFilter))].sort((a,b)=>{const d=new Date(b.date)-new Date(a.date);if(d!==0)return d;return b.id-a.id;});
@@ -390,7 +378,7 @@ function renderDailySummary(){
   const sav=dayEntries.filter(e=>e.type==='saving').reduce((s,e)=>s+e.amount,0);
   const wdr=dayEntries.filter(e=>e.type==='withdrawal').reduce((s,e)=>s+e.amount,0);
   // Balance change uses the same formula as the app's overall balance: income - expense - net saving
-  const balanceChange=inc-exp-(sav-wdr);
+  const balanceChange=inc-exp;
 
   document.getElementById('daily-metrics').innerHTML=`
     <div class="metric"><div class="m-lbl">Income</div><div class="m-val g">${rp(inc)}</div></div>
@@ -404,7 +392,7 @@ function renderDailySummary(){
     const cExp=upTo.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amount,0);
     const cSav=upTo.filter(e=>e.type==='saving').reduce((s,e)=>s+e.amount,0);
     const cWdr=upTo.filter(e=>e.type==='withdrawal').reduce((s,e)=>s+e.amount,0);
-    return cInc-cExp-(cSav-cWdr);
+    return cInc-cExp;
   }
   const cumBalance=cumulativeBalance(dateStr);
   const prevDate=new Date(dateStr);prevDate.setDate(prevDate.getDate()-1);
@@ -548,7 +536,7 @@ function loanStatus(){
 function computeReport(period){
   const f=filterPeriod(period);
   const inc=sumT(f,'income'),exp=sumT(f,'expense'),sav=sumT(f,'saving'),wdr=sumT(f,'withdrawal');
-  const net=sav-wdr,bal=inc-exp-net,minT=Math.max(savingTarget,inc*0.2),rate=inc>0?net/inc:0;
+  const net=sav-wdr,bal=inc-exp,minT=Math.max(savingTarget,inc*0.2),rate=inc>0?net/inc:0;
   const ct=catTotals(f);
   const cats=Object.entries(ct).sort((a,b)=>b[1]-a[1]).map(([name,amt])=>({name,amt,pct:exp>0?amt/exp:0,tag:tagOf(name)}));
   const urgent=cats.filter(c=>c.tag==='Urgent').reduce((s,c)=>s+c.amt,0);
@@ -628,7 +616,7 @@ function reportHTML(m){
    <tr><td>Saved</td><td class="n">${rp(m.sav)}</td></tr>
    <tr><td>Taken out of savings</td><td class="n">${rp(m.wdr)}</td></tr>
    <tr><td>Net saving</td><td class="n ${ok?'good':'bad'}">${rp(m.net)}</td></tr>
-   <tr class="tot"><td>Balance (income − expenses − net saving)</td><td class="n ${m.bal>=0?'good':'bad'}">${rp(m.bal)}</td></tr>
+   <tr class="tot"><td>Balance (income − expenses)</td><td class="n ${m.bal>=0?'good':'bad'}">${rp(m.bal)}</td></tr>
    <tr><td>Saving target (20% or Rp 1.000.000, higher)</td><td class="n">${rp(m.minT)}</td></tr>
    <tr><td>Saving rate</td><td class="n ${m.rate>=0.2?'good':'bad'}">${pctS(m.rate)} ${m.rate>=0.2?'(on track)':'(below 20%)'}</td></tr></table></div>
   <div><h2>Urgent vs Want</h2><table>
@@ -684,12 +672,12 @@ function buildWorkbook(period){
   const addSheet=(name,aoa,widths,moneyCols,headerRow)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=widths.map(w=>({wch:w}));fmt(ws,moneyCols,'#,##0',headerRow+1);XLSX.utils.book_append_sheet(wb,ws,name);return ws;};
   // Summary
   const sRows=[['Finance Advisor – Report'],['Period',m.periodLabel],['Generated',todayStr()],[],['Metric','Amount (Rp)'],
-   ['Income',m.inc],['Expenses',m.exp],['Saved',m.sav],['Taken out of savings',m.wdr],['Net saving',m.net],['Balance (income − expenses − net saving)',m.bal],
+   ['Income',m.inc],['Expenses',m.exp],['Saved',m.sav],['Taken out of savings',m.wdr],['Net saving',m.net],['Balance (income − expenses)',m.bal],
    ['Saving target (20% or Rp 1.000.000, higher)',m.minT],['Saving rate',m.rate],['Urgent expenses',m.urgent],['Want expenses',m.want],[],['Wallet balance (all time)',m.wallet.balance]];
   const ws1=addSheet('Summary',sRows,[46,20],[1],4);
   const rateCell=ws1[XLSX.utils.encode_cell({r:12,c:1})];if(rateCell)rateCell.z='0.0%';
   // Entries
-  const eff=e=>e.type==='income'||e.type==='withdrawal'?e.amount:(e.type==='expense'||e.type==='saving'?-e.amount:0);
+  const eff=e=>e.type==='income'?e.amount:(e.type==='expense'?-e.amount:0);
   const sorted=[...f].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id);
   const eRows=[['Date','Type','Category','Detail','Description','Amount','Balance effect','Linked loan']];
   sorted.forEach(e=>{
@@ -707,7 +695,7 @@ function buildWorkbook(period){
   // Daily (running balance is all-time)
   const dates=[...new Set(entries.map(e=>e.date))].sort();let run=0;const dRows=[['Date','Income','Expenses','Saved','Taken out','Balance change','Running balance (all time)']];
   dates.forEach(d=>{
-    const de=entries.filter(e=>e.date===d);const i=sumT(de,'income'),x=sumT(de,'expense'),s=sumT(de,'saving'),w=sumT(de,'withdrawal');const ch=i-x-(s-w);run+=ch;
+    const de=entries.filter(e=>e.date===d);const i=sumT(de,'income'),x=sumT(de,'expense'),s=sumT(de,'saving'),w=sumT(de,'withdrawal');const ch=i-x;run+=ch;
     if(period==='all'||d.slice(0,7)===period)dRows.push([d,i,x,s,w,ch,run]);
   });
   addSheet('Daily',dRows,[12,16,16,16,16,16,24],[1,2,3,4,5,6],0);
@@ -928,8 +916,8 @@ function renderGuide(){
   const g=$('guide-card'),s=$('guide-show');if(!g||!s)return;
   g.style.display=ui.guideHidden?'none':'block';s.style.display=ui.guideHidden?'block':'none';
 }
-function hideGuide(){ui.guideHidden=true;persist();renderGuide();showToast('Guide hidden. Bring it back from the ? button or the link on the Log page.');}
-function showGuide(){ui.guideHidden=false;persist();closeModal();if(activeTab()!=='log')nav('log');renderGuide();window.scrollTo(0,0);}
+function hideGuide(){ui.guideHidden=true;persist();renderGuide();showToast('Guide hidden. Bring it back from the ? button or the link at the bottom of Home.');}
+function showGuide(){ui.guideHidden=false;persist();closeModal();if(activeTab()!=='home')nav('home');renderGuide();window.scrollTo(0,0);}
 
 /* help menu */
 function openHelp(){
@@ -950,20 +938,22 @@ function toggleTutorial(){
 
 /* guided tour (spotlight + tooltip) */
 const TOUR_STEPS=[
-  {tab:'log',sel:null,title:'Welcome! 👋',text:'This quick tour shows you around in about a minute. You can skip it at any time and reopen it later from the ? button.'},
-  {tab:'log',sel:'#guide-card',alt:'#guide-show',title:'Getting-started guide',text:'This card explains accounts, categories, summaries and how your data is stored. Hide it whenever you like. It stays one tap away.'},
+  {tab:'home',sel:null,title:'Welcome! 👋',text:'This quick tour shows you around in about a minute. You can skip it at any time and reopen it later from the ? button.'},
+  {tab:'home',sel:'#home-hero',title:'Your home page',text:'Your total balance (income − expenses, all time) and the money in and out for the month you pick. Use the month picker at the top to look back.'},
+  {tab:'home',sel:'#home-pie',title:'Charts that explore',text:'Tap a slice or a row to see where your money goes. Below it, compare income and expenses by month or over all time.'},
+  {tab:'home',sel:'#guide-card',alt:'#guide-show',title:'Getting-started guide',text:'This card explains accounts, categories, summaries and how your data is stored. Hide it whenever you like. It stays one tap away.'},
   {tab:'log',sel:'#entry-type-pills',title:'1. Choose what to record',text:'Expense, Income, Saving, Take Out Saving (move money out of your wallet) or Loan.'},
   {tab:'log',sel:'#cat-pills-wrap',title:'2. Pick a category',text:'Categories group your money. Need your own? Tap “＋ Create Your Own Category” to add a name, icon and color. Use ⚙ Manage to edit or delete them.'},
   {tab:'log',sel:'#amount-row',title:'3. Amount and date',text:'Enter the amount in Rupiah and the date. A short note helps you remember it later.'},
   {tab:'log',sel:'#add-btn',title:'4. Add the entry',text:'Entries save to your account automatically. Watch the Saved indicator at the top of the screen.'},
-  {tab:'log',sel:'.nav',title:'Your sections',text:'Log, Wallet (savings), Loans, Summary, Report, Backup and Plan. Swipe this bar sideways on a phone.'},
+  {tab:'log',sel:'.nav',title:'Your sections',text:'Home, Log, Wallet (savings), Loans, Summary, Report, Backup and Plan. Swipe this bar sideways on a phone.'},
   {tab:'wallet',sel:'.wallet-hero',title:'Wallet',text:'Your savings balance and progress toward the monthly target: 20% of income or Rp 1.000.000, whichever is higher.'},
   {tab:'loans',sel:'#tab-loans .card',title:'Loans',text:'Each loan gets its own card. Log loan payments as an expense and link them to a loan to see its progress bar.'},
-  {tab:'summary',sel:'#summary-views',title:'Summaries',text:'View a month, all time, or a single day. Balance = income − expenses − net saving. Every past entry is listed below, newest first.'},
+  {tab:'summary',sel:'#summary-views',title:'Summaries',text:'View a month, all time, or a single day, with the same charts as Home. Balance = income − expenses. Every past entry is listed below, newest first.'},
   {tab:'report',sel:'#tab-report .card',title:'Reports',text:'Choose a month, tag categories as Urgent or Want, then print or download a PDF, Excel or Word report.'},
   {tab:'backup',sel:'#tab-backup .card',title:'Your account',text:'Your User ID lives here. You need it and your PIN to log in on another device. You can also back up, restore and log out.'},
   {tab:'plan',sel:'#tab-plan .card',title:'Plan a purchase',text:'See how many months it takes to save for something, and keep reminders for what you want to buy.'},
-  {tab:'log',sel:'#help-btn',noScroll:true,title:'You\'re all set 🎉',text:'Tap the ? button any time to restart this tutorial, turn it on or off, reopen the guide or manage your categories.'}
+  {tab:'home',sel:'#help-btn',noScroll:true,title:'You\'re all set 🎉',text:'Tap the ? button any time to restart this tutorial, turn it on or off, reopen the guide or manage your categories.'}
 ];
 let tour={on:false,i:0};
 function resolveTourTarget(s){
@@ -1016,6 +1006,151 @@ document.addEventListener('keydown',e=>{
   if(tour.on){if(e.key==='Escape')endTour(true,true);else if(e.key==='ArrowRight')tourNext();else if(e.key==='ArrowLeft')tourBack();return;}
   if(e.key==='Escape')closeModal();
 });
+
+/* ═══════════ v3: HOME DASHBOARD + SHARED CHARTS (used by Home and Summary) ═══════════ */
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DEF_CAT_COLORS={Living:'#5AB0FF',Eat:'#FF9F43',Other:'#B28DFF',Vehicle:'#2CC38F',Entertainment:'#FF6FA5',Groceries:'#FFC93C',Date:'#F472B6',Monthly:'#38BDF8','Monthly (Fixed)':'#38BDF8','Monthly (Variable)':'#818CF8','Loan Payment':'#F87171','Loan Payment (Short Term)':'#F87171','Loan Payment (Long Term)':'#A78BFA',Adjustment:'#94A3B8'};
+const FALLBACK_COLORS=['#34D399','#FB923C','#60A5FA','#F472B6','#A3E635','#FBBF24','#22D3EE','#C084FC'];
+const C_INC='#34D399',C_EXP='#FF7A7A',C_BAL='#FFD84D';
+let homeScope='month';   // pie scope on Home: 'month' | 'all'
+const freshCH=()=>({sel:-1,mode:'monthly',tsel:null,show:{inc:true,exp:true,bal:true}});
+let CH={home:freshCH(),sum:freshCH()};
+
+function curYM(){return todayStr().slice(0,7);}
+function curMonth(){return summaryMonth||curYM();}
+function ymAdd(ym,n){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function monShort(ym,withYear){const[y,m]=ym.split('-');return MON[+m-1]+(withYear?" '"+y.slice(2):'');}
+function pc(x){return(x*100).toFixed(1).replace('.',',')+'%';}
+function short(n){const a=Math.abs(n),s=n<0?'-':'';if(a>=1e9)return s+(a/1e9).toFixed(1).replace('.',',').replace(',0','')+' M';if(a>=1e6)return s+(a/1e6).toFixed(1).replace('.',',').replace(',0','')+' jt';if(a>=1e3)return s+Math.round(a/1e3)+' rb';return s+Math.round(a);}
+function niceCeil(x){if(x<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(x))),n=x/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p;}
+/* One definition of balance everywhere: income minus expenses */
+function totalsOf(list){const inc=sumT(list,'income'),exp=sumT(list,'expense');return{inc,exp,bal:inc-exp};}
+function slugColor(name){
+  const u=catColor(name);if(u)return u;
+  if(Object.prototype.hasOwnProperty.call(DEF_CAT_COLORS,name))return DEF_CAT_COLORS[name];
+  let h=0;for(const ch of name)h=(h*31+ch.charCodeAt(0))>>>0;return FALLBACK_COLORS[h%FALLBACK_COLORS.length];
+}
+function catSlices(list){
+  const map=Object.create(null);
+  list.filter(e=>e.type==='expense').forEach(e=>{
+    let k=e.isAdjustment?'Adjustment':e.category;
+    if(!e.isAdjustment){if(e.monthlySub)k+=` (${e.monthlySub})`;if(e.loanPaySub)k+=` (${e.loanPaySub})`;}
+    map[k]=(map[k]||0)+e.amount;
+  });
+  const total=Object.values(map).reduce((a,b)=>a+b,0);
+  return{total,slices:Object.entries(map).sort((a,b)=>b[1]-a[1]).map(([name,amt])=>({name,amt,pct:total>0?amt/total:0,color:slugColor(name)}))};
+}
+function countUp(el,to){
+  const fin=rp(to);
+  if(!el)return;
+  if((window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)||Math.abs(to)<1){el.textContent=fin;return;}
+  const t0=performance.now(),D=650;
+  const step=t=>{if(!el.isConnected)return;const p=Math.min(1,(t-t0)/D),e=1-Math.pow(1-p,3);if(p<1){el.textContent=rp(to*e);requestAnimationFrame(step);}else el.textContent=fin;};
+  requestAnimationFrame(step);
+}
+function wiggle(el){el.classList.remove('wig');void el.getBoundingClientRect();el.classList.add('wig');}
+
+/* ── donut ("Where does my money go?") ── */
+function renderPie(key){
+  const host=$(key==='home'?'home-pie':'cat-bars');if(!host)return;
+  const st=CH[key];
+  const all=key==='home'?homeScope==='all':summaryMode==='alltime';
+  const label=all?'all time':fmtMonth(curMonth());
+  const{total,slices}=catSlices(all?entries:filterPeriod(curMonth()));
+  if(st.sel>=slices.length)st.sel=-1;
+  const head=key==='home'?`<div class="row-b"><h2 class="hd">Where does my money go?</h2><div class="seg"><button class="${all?'':'on'}" onclick="setHomeScope('month')">This month</button><button class="${all?'on':''}" onclick="setHomeScope('all')">All time</button></div></div>`:'';
+  if(!total){host.innerHTML=head+`<div class="empty">No spending recorded for ${esc(label)} yet. Add an expense and your chart will pop up here.</div>`;return;}
+  const C=2*Math.PI*40;let off=0,arcs='';
+  slices.forEach((s,i)=>{
+    const l=s.pct*C,sel=st.sel===i;
+    arcs+=`<circle class="sl${st.sel>=0&&!sel?' dim':''}" cx="50" cy="50" r="40" fill="none" stroke="${s.color}" stroke-width="${sel?20:16}" stroke-dasharray="${Math.max(l-0.8,0.5).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 50 50)" tabindex="0" role="button" aria-label="${esc(s.name)}: ${rp(s.amt)}, ${pc(s.pct)}" onclick="pieSelect('${key}',${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pieSelect('${key}',${i})}"/>`;
+    off+=l;
+  });
+  const s=st.sel>=0?slices[st.sel]:null;
+  const center=s?`<text x="50" y="45" text-anchor="middle" font-size="6.2" fill="#94A3B8">${esc(s.name.length>14?s.name.slice(0,13)+'…':s.name)}</text><text x="50" y="55" text-anchor="middle" font-size="7.6" font-weight="700" fill="#F1F5F9">${short(s.amt)}</text><text x="50" y="63" text-anchor="middle" font-size="6" fill="#94A3B8">${pc(s.pct)}</text>`
+    :`<text x="50" y="47" text-anchor="middle" font-size="6.2" fill="#94A3B8">Total spent</text><text x="50" y="57" text-anchor="middle" font-size="8" font-weight="700" fill="#F1F5F9">${short(total)}</text>`;
+  const lg=slices.map((x,i)=>`<button class="pl${st.sel===i?' on':''}" onclick="pieSelect('${key}',${i})"><i style="background:${x.color}"></i><span class="pn">${esc(x.name)}</span><span class="pa">${rp(x.amt)}</span><span class="pp">${pc(x.pct)}</span></button>`).join('');
+  const detail=s?`<b>${esc(s.name)}</b>: ${rp(s.amt)} is ${pc(s.pct)} of what you spent (${esc(label)}).`:`You spent <b>${rp(total)}</b> (${esc(label)}). Most of it goes to <b>${esc(slices[0].name)}</b> (${pc(slices[0].pct)}). Tap a slice or a row to explore.`;
+  host.innerHTML=head+`<div class="pie-wrap"><svg class="donut" viewBox="0 0 100 100" role="group" aria-label="Spending by category, ${esc(label)}">${arcs}${center}</svg><div class="pie-lg">${lg}</div></div><div class="detail">${detail}</div>`;
+}
+function pieSelect(key,i){CH[key].sel=CH[key].sel===i?-1:i;renderPie(key);}
+function setHomeScope(s){homeScope=s;CH.home.sel=-1;renderPie('home');}
+
+/* ── income vs expenses trend ── */
+function monthTotals(){
+  const m=Object.create(null);
+  entries.forEach(e=>{if(e.type!=='income'&&e.type!=='expense')return;const k=(e.date||'').slice(0,7);if(!k)return;const o=m[k]||(m[k]={inc:0,exp:0});if(e.type==='income')o.inc+=e.amount;else o.exp+=e.amount;});
+  return m;
+}
+function renderTrend(key){
+  const host=$(key==='home'?'home-trend':'sum-trend');if(!host)return;
+  const st=CH[key],ym=curMonth(),mt=monthTotals(),keys=Object.keys(mt).sort(),mono=st.mode==='monthly';
+  const head=`<div class="row-b"><h2 class="hd">Money in vs out</h2><div class="seg"><button class="${mono?'on':''}" onclick="trendMode('${key}','monthly')">Monthly</button><button class="${mono?'':'on'}" onclick="trendMode('${key}','alltime')">All time</button></div></div>`;
+  if(!keys.length){host.innerHTML=head+`<div class="empty">Your trend will appear here once you log income and expenses.</div>`;return;}
+  const months=[],inc=[],exp=[],bal=[];
+  if(mono){for(let i=-5;i<=0;i++){const k=ymAdd(ym,i);months.push(k);const o=mt[k]||{inc:0,exp:0};inc.push(o.inc);exp.push(o.exp);bal.push(o.inc-o.exp);}}
+  else{
+    let last=keys[keys.length-1];if(curYM()>last)last=curYM();
+    let k=keys[0],ci=0,ce=0;
+    for(let g=0;g<600;g++){months.push(k);const o=mt[k]||{inc:0,exp:0};ci+=o.inc;ce+=o.exp;inc.push(ci);exp.push(ce);bal.push(ci-ce);if(k>=last)break;k=ymAdd(k,1);}
+  }
+  const n=months.length;let sel=st.tsel;if(sel==null||sel<0||sel>=n)sel=n-1;
+  const vis=[];if(st.show.inc)vis.push(inc);if(st.show.exp)vis.push(exp);if(!mono&&st.show.bal)vis.push(bal);
+  let mx=0,mn=0;vis.forEach(a=>a.forEach(v=>{if(v>mx)mx=v;if(v<mn)mn=v;}));
+  const top=mx>0?niceCeil(mx):1,bot=mn<0?-niceCeil(-mn):0;
+  const W=340,H=190,L=44,R=8,T=10,B=24,pw=W-L-R,ph=H-T-B,slot=pw/n;
+  const y=v=>T+(top-v)/(top-bot)*ph,f1=v=>v.toFixed(1);
+  let g='';
+  [top,(top+bot)/2,bot].forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${f1(y(v))}" y2="${f1(y(v))}" stroke="rgba(255,255,255,.08)"/><text x="${L-5}" y="${f1(y(v)+3)}" text-anchor="end" font-size="8.5" fill="#64748B">${short(v)}</text>`;});
+  if(bot<0)g+=`<line x1="${L}" x2="${W-R}" y1="${f1(y(0))}" y2="${f1(y(0))}" stroke="rgba(255,255,255,.22)"/>`;
+  g+=`<rect x="${f1(L+sel*slot)}" y="${T}" width="${f1(slot)}" height="${ph}" rx="8" fill="rgba(255,255,255,.07)"/>`;
+  if(mono){
+    const bw=Math.min(slot*0.3,22);
+    for(let i=0;i<n;i++){const cx=L+(i+.5)*slot;
+      if(st.show.inc&&inc[i]>0){const h=inc[i]/top*ph;g+=`<rect class="bar" x="${f1(cx-bw-1)}" y="${f1(T+ph-h)}" width="${f1(bw)}" height="${f1(h)}" rx="4" fill="${C_INC}"/>`;}
+      if(st.show.exp&&exp[i]>0){const h=exp[i]/top*ph;g+=`<rect class="bar" x="${f1(cx+1)}" y="${f1(T+ph-h)}" width="${f1(bw)}" height="${f1(h)}" rx="4" fill="${C_EXP}"/>`;}
+    }
+  }else{
+    const line=(arr,c,dot)=>{
+      const pts=arr.map((v,i)=>`${f1(L+(i+.5)*slot)},${f1(y(v))}`);
+      return(n>1?`<polyline class="ln" points="${pts.join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"${dot?' stroke-dasharray="0.1 6"':''}/>`:'')
+        +(n<=14?arr.map((v,i)=>`<circle cx="${f1(L+(i+.5)*slot)}" cy="${f1(y(v))}" r="${i===sel?4.5:2.6}" fill="${c}"/>`).join(''):`<circle cx="${f1(L+(sel+.5)*slot)}" cy="${f1(y(arr[sel]))}" r="4.5" fill="${c}"/>`);
+    };
+    if(st.show.inc)g+=line(inc,C_INC);if(st.show.exp)g+=line(exp,C_EXP);if(st.show.bal)g+=line(bal,C_BAL,true);
+  }
+  const every=n>8?Math.ceil(n/8):1,wy=months[0].slice(0,4)!==months[n-1].slice(0,4);
+  for(let i=0;i<n;i++){
+    if(i%every===0)g+=`<text x="${f1(L+(i+.5)*slot)}" y="${H-7}" text-anchor="middle" font-size="9" fill="${i===sel?'#F1F5F9':'#94A3B8'}">${monShort(months[i],wy)}</text>`;
+    g+=`<rect x="${f1(L+i*slot)}" y="${T}" width="${f1(slot)}" height="${ph+B}" fill="transparent" style="cursor:pointer" tabindex="0" role="button" aria-label="${esc(fmtMonth(months[i]))}" onclick="trendPick('${key}',${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();trendPick('${key}',${i})}"/>`;
+  }
+  const lab=fmtMonth(months[sel]);
+  const det=mono?`<b>${lab}</b>: in ${rp(inc[sel])} · out ${rp(exp[sel])} · balance ${rp(bal[sel])}`:`<b>Up to ${lab}</b> (running totals): in ${rp(inc[sel])} · out ${rp(exp[sel])} · balance ${rp(bal[sel])}`;
+  const chip=(k,c,t)=>`<button class="${st.show[k]?'on':''}" onclick="trendToggle('${key}','${k}')"><i style="background:${c}"></i>${t}</button>`;
+  host.innerHTML=head+`<div class="cap">${mono?'Last 6 months, ending '+esc(fmtMonth(ym))+'. Tap a month for details.':'Running totals since your first entry. Tap a point for details.'}</div><div class="tchips">${chip('inc',C_INC,'Income')}${chip('exp',C_EXP,'Expenses')}${mono?'':chip('bal',C_BAL,'Balance')}</div><svg class="trend" viewBox="0 0 ${W} ${H}" role="group" aria-label="Income versus expenses, ${mono?'monthly':'all time'}">${g}</svg><div class="detail">${det}</div>`+(!mono&&n===1?'<div class="cap" style="margin-top:6px">Log entries in more months to see the lines grow.</div>':'');
+}
+function trendMode(key,m){const st=CH[key];st.mode=m;st.tsel=null;renderTrend(key);}
+function trendToggle(key,k){const st=CH[key];st.show[k]=!st.show[k];renderTrend(key);}
+function trendPick(key,i){CH[key].tsel=i;renderTrend(key);}
+
+/* ── HOME ── */
+function homeMonths(){const s=new Set(getAvailableMonths());s.add(curYM());s.add(curMonth());return[...s].sort();}
+function homeSetMonth(ym){summaryMonth=ym;CH.home.tsel=null;CH.sum.tsel=null;CH.home.sel=-1;renderHome();}
+function homeStep(d){const l=homeMonths(),i=l.indexOf(curMonth());homeSetMonth(l[Math.min(l.length-1,Math.max(0,i+d))]);}
+function renderHome(){
+  if(!$('home-hero'))return;
+  const ym=curMonth(),lab=fmtMonth(ym),all=totalsOf(entries),mo=totalsOf(filterPeriod(ym));
+  const hasMonth=filterPeriod(ym).some(e=>e.type==='income'||e.type==='expense');
+  const mouth=all.bal>0?'M23 38q9 9 18 0':all.bal<0?'M23 44q9-8 18 0':'M24 40h16';
+  const msg=!entries.length?'A fresh start! Add your first entry and watch this page come alive.':all.bal>0?"You're in the green. Nice work!":all.bal<0?'A little in the red. Small steps will turn it around.':'Perfectly balanced.';
+  const months=homeMonths();const li=months.indexOf(ym);
+  $('home-top').innerHTML=`<div class="row-b" style="margin-bottom:12px"><h1 class="hd" style="font-size:18px">Home</h1><div class="mo"><button aria-label="Previous month" onclick="homeStep(-1)"${li<=0?' disabled':''}>&lsaquo;</button><select aria-label="Choose month" onchange="homeSetMonth(this.value)">${months.slice().reverse().map(m=>`<option value="${m}"${m===ym?' selected':''}>${esc(fmtMonth(m))}</option>`).join('')}</select><button aria-label="Next month" onclick="homeStep(1)"${li>=months.length-1?' disabled':''}>&rsaquo;</button></div></div>`;
+  $('home-hero').innerHTML=`<div><small>Hi there! Your total balance is</small><b class="big" id="home-bal">${rp(all.bal)}</b><span>${msg}</span><small style="margin-top:6px">Income minus expenses, all time</small></div><svg class="coin" viewBox="0 0 64 64" role="img" aria-label="Friendly coin" onclick="wiggle(this)"><circle cx="32" cy="32" r="30" fill="#fff"/><circle cx="32" cy="32" r="22" fill="#FFC93C"/><circle cx="25" cy="28" r="3" fill="#1B1B3A"/><circle cx="39" cy="28" r="3" fill="#1B1B3A"/><path d="${mouth}" fill="none" stroke="#1B1B3A" stroke-width="3" stroke-linecap="round"/></svg>`;
+  const mmsg=!hasMonth?`Nothing logged for ${lab} yet.`:mo.exp>mo.inc?'Spending is ahead of income this month. Easy does it!':mo.inc>0?'Income is ahead of spending. Keep it up!':'No income logged yet this month.';
+  $('home-month').innerHTML=`<div class="two"><div class="mc in rise"><span>Money in · ${esc(lab)}</span><b id="home-minc">${rp(mo.inc)}</b></div><div class="mc out rise" style="animation-delay:.06s"><span>Money out · ${esc(lab)}</span><b id="home-mexp">${rp(mo.exp)}</b></div></div><div class="mbal ${mo.bal>=0?'pos':'neg'} rise" style="animation-delay:.12s"><span>${esc(lab)} balance</span><b id="home-mbal">${mo.bal<0?'-':''}${rp(Math.abs(mo.bal))}</b><small>${esc(mmsg)}</small></div>`;
+  $('home-alltime').innerHTML=`<div class="all rise" style="animation-delay:.18s"><div><small>All-time balance</small><b>${rp(all.bal)}</b></div><div><small>All-time income</small><b>${rp(all.inc)}</b></div><div><small>All-time expenses</small><b>${rp(all.exp)}</b></div></div>`;
+  countUp($('home-bal'),all.bal);countUp($('home-minc'),mo.inc);countUp($('home-mexp'),mo.exp);
+  renderPie('home');renderTrend('home');renderGuide();
+}
 
 /* ── BACKUP (optional extra copy; your data is already saved to your account) ── */
 function getBkPayload(){return JSON.stringify({version:'fa-cloud-1',exportedAt:new Date().toISOString(),entries,savingTarget,savedPlans,catTags,customCats,userCategories},null,2);}
@@ -1094,7 +1229,7 @@ function resetState(){
   endTour(false,false);closeModal();catFilter=null;
   clearTimeout(saveTimer);clearTimeout(retryTimer);timerPending=false;inflight=0;saveFailed=false;
   cloudUser=null;entries=[];lastSaved={months:{},settings:null};applySettings(sanitizeSettings(null));
-  savedPlans=[];lastPlan=null;pendWdr=null;summaryMode='month';summaryMonth=null;curType='expense';curCat='Eat';
+  savedPlans=[];lastPlan=null;pendWdr=null;summaryMode='month';summaryMonth=null;homeScope='month';CH={home:freshCH(),sum:freshCH()};curType='expense';curCat='Eat';
   ['restore-ta','backup-ta','amount','desc','saving-note','loan-total','plan-item','plan-price','plan-monthly','plan-saved','daily-date-picker'].forEach(id=>{const el=$(id);if(el)el.value='';});
   const rv=$('report-view');if(rv)rv.innerHTML='';
   const ba=$('backup-ta');if(ba)ba.style.display='none';
@@ -1121,7 +1256,7 @@ async function enterApp(u){
   hide('auth-loading');$('auth-screen').style.display='none';$('app-shell').style.display='block';
   $('user-id-label').textContent='ID: '+u.userId;
   $('saving-target').value=savingTarget;$('edate').value=todayStr();
-  curCat='Eat';incomeCat='Salary';renderAllCatPills();renderGuide();setType('expense');nav('log');updateSessBar();setSync();
+  curCat='Eat';incomeCat='Salary';summaryMonth=curYM();homeScope='month';CH={home:freshCH(),sum:freshCH()};renderAllCatPills();renderGuide();setType('expense');nav('home');updateSessBar();setSync();
   if(ui.tutorialEnabled&&!ui.tutorialDone)setTimeout(()=>{if(cloudUser&&!tour.on)startTour();},500);
 }
 function retryLoad(){if(cloudUser){hide('auth-loaderr');enterApp(cloudUser);}}
